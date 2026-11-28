@@ -903,3 +903,30 @@ installBtn.addEventListener('click',async()=>{
   if(choice.outcome==='accepted')hideInstallControl();
   else installBtn.hidden=true;
 });
+// Sterowanie wideo głównym (automatyczne odtwarzanie w pętli + opcjonalny dźwięk)
+const heroVideo = document.getElementById('heroVideo');
+const heroSoundBtn = document.getElementById('heroSoundBtn');
+if (heroVideo) {
+  const ensureHeroVideoPlays = () => {
+    if (heroVideo.paused) {
+      heroVideo.play().catch(() => {});
+    }
+  };
+  ensureHeroVideoPlays();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) ensureHeroVideoPlays();
+  });
+  if (heroSoundBtn) {
+    heroSoundBtn.addEventListener('click', () => {
+      heroVideo.muted = !heroVideo.muted;
+      if (!heroVideo.muted) {
+        heroVideo.volume = 1;
+        heroVideo.play().catch(() => {});
+      }
+      const soundOn = !heroVideo.muted;
+      heroSoundBtn.setAttribute('aria-pressed', String(soundOn));
+      heroSoundBtn.textContent = soundOn ? '🔊 Wycisz' : '🔇 Dźwięk';
+      heroSoundBtn.setAttribute('aria-label', soundOn ? 'Wycisz dźwięk wideo' : 'Włącz dźwięk wideo');
+    });
+  }
+}

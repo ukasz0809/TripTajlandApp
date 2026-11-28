@@ -1,2 +1,2 @@
-Tajlandia PWA v3.6
-Wspólny dziennik grupy + konta gościa (tylko podgląd na żywo dla rodziny i znajomych) oraz pełnoekranowy podgląd zdjęć z usuwaniem i zamianą.
+Tajlandia PWA v3.7
+Animowane wideo główne w sekcji hero (MP4 z zapasowym plakatem WebP), wspólny dziennik grupy, konta gościa (tylko podgląd) oraz pełnoekranowy podgląd zdjęć.

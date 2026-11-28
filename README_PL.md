@@ -105,3 +105,10 @@ Sama statyczna strona PWA i localStorage nie mogą udostępniać zdjęć pomięd
    values ('rodzice@tajlandia2026.pl', 'Rodzice i siostra')
    on conflict (email) do update set label = excluded.label;
    ```
+
+
+## v3.7 – animowane wideo główne zamiast statycznego zdjęcia
+
+- Statyczne zdjęcie w górnej sekcji zostało zastąpione zapętlonym wideo `assets/neon-night-main.mp4` (`autoplay`, `loop`, `muted`, `playsinline`).
+- Dotychczasowy plik `assets/neon-night-main.webp` pozostał jako rozmyte tło oraz klatka startowa (`poster`), dzięki czemu podczas ładowania wideo nie pojawia się czarny ekran.
+- W prawym dolnym rogu wideo dodano przycisk **🔇 Dźwięk / 🔊 Wycisz**, a Service Worker (`sw.js`) obsługuje żądania zakresowe (`Range` / `206 Partial Content`) dla plików wideo.
