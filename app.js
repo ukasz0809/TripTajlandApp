@@ -329,6 +329,17 @@ function renderCloudPanel(){
     });
   }
 }
+function formatPhotoDate(iso){
+  if(!iso)return '';
+  const d=new Date(iso);
+  if(Number.isNaN(d.getTime()))return '';
+  const day=String(d.getDate()).padStart(2,'0');
+  const month=String(d.getMonth()+1).padStart(2,'0');
+  const year=d.getFullYear();
+  const hours=String(d.getHours()).padStart(2,'0');
+  const mins=String(d.getMinutes()).padStart(2,'0');
+  return `${day}.${month}.${year} · ${hours}:${mins}`;
+}
 function photoGalleryMarkup(placeId,compact=false){
   if(!visitablePlaceIds.has(placeId))return '';
   const photos=cloudPhotosByPlace[placeId]||[];
@@ -337,7 +348,7 @@ function photoGalleryMarkup(placeId,compact=false){
   let body='';
   if(!configured)body='<p class="photo-locked">Wspólna galeria będzie dostępna po jednorazowym podłączeniu chmury w zakładce „Praktycznie”.</p>';
   else if(!loggedIn)body='<p class="photo-locked">Zalogujcie się do konta grupy w zakładce „Praktycznie”, aby dodawać i oglądać wspólne zdjęcia.</p>';
-  else body=`<div class="shared-photo-grid">${photos.map(photo=>`<a class="shared-photo" href="${escapeHtml(photo.url||'#')}" target="_blank" rel="noopener"><img src="${escapeHtml(photo.url||'')}" alt="${escapeHtml(photo.caption||'Zdjęcie '+placeById[placeId].name)}" loading="lazy"><span>${escapeHtml(photo.caption||photo.author_name||'Zdjęcie grupy')}</span></a>`).join('')}</div><div class="photo-upload-row"><input type="text" data-photo-caption="${escapeHtml(placeId)}" maxlength="100" placeholder="Krótki opis zdjęć (opcjonalnie)"><div class="photo-upload-buttons"><label class="photo-upload-btn" data-upload-label="gallery"><span>🖼️ Z galerii</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" multiple></label><label class="photo-upload-btn secondary" data-upload-label="camera"><span>📷 Aparat</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" capture="environment"></label></div></div><div class="photo-preview-grid" data-photo-preview="${escapeHtml(placeId)}" hidden></div>`;
+  else body=`<div class="shared-photo-grid">${photos.map((photo,idx)=>`<button type="button" class="shared-photo" data-photo-open="${escapeHtml(placeId)}" data-photo-index="${idx}" aria-label="Otwórz zdjęcie ${idx+1} z ${photos.length}"><img src="${escapeHtml(photo.url||'')}" alt="${escapeHtml(photo.caption||'Zdjęcie '+placeById[placeId].name)}" loading="lazy"><span>${escapeHtml(photo.caption||photo.author_name||'Zdjęcie grupy')}</span></button>`).join('')}</div><div class="photo-upload-row"><input type="text" data-photo-caption="${escapeHtml(placeId)}" maxlength="100" placeholder="Krótki opis zdjęć (opcjonalnie)"><div class="photo-upload-buttons"><label class="photo-upload-btn" data-upload-label="gallery"><span>🖼️ Z galerii</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" multiple></label><label class="photo-upload-btn secondary" data-upload-label="camera"><span>📷 Aparat</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" capture="environment"></label></div></div><div class="photo-preview-grid" data-photo-preview="${escapeHtml(placeId)}" hidden></div>`;
   return `<section class="photo-panel ${compact?'compact':''}"><div class="photo-panel-heading"><b>📷 Zdjęcia grupy</b><span>${photos.length} ${photos.length===1?'zdjęcie':'zdjęć'}</span></div>${body}</section>`;
 }
 function renderPhotoPreview(previewEl,files){
@@ -366,6 +377,9 @@ function renderPhotoPreview(previewEl,files){
   };
 }
 function bindPhotoUploads(container=document){
+  container.querySelectorAll('[data-photo-open]').forEach(btn=>btn.addEventListener('click',()=>{
+    openPhotoLightbox(btn.dataset.photoOpen,Number(btn.dataset.photoIndex)||0);
+  }));
   container.querySelectorAll('[data-photo-upload]').forEach(input=>input.addEventListener('change',async()=>{
     const files=Array.from(input.files||[]);
     if(!files.length)return;
@@ -396,6 +410,200 @@ function bindPhotoUploads(container=document){
       allInputs.forEach(el=>{el.disabled=false;el.value='';});
     }
   }));
+}
+let lightboxState={placeId:null,index:0,photoId:null,busy:false,confirmDelete:false};
+function ensurePhotoLightbox(){
+  let modal=document.getElementById('photoLightbox');
+  if(modal)return modal;
+  modal=document.createElement('div');
+  modal.id='photoLightbox';
+  modal.className='photo-lightbox';
+  modal.setAttribute('role','dialog');
+  modal.setAttribute('aria-modal','true');
+  modal.setAttribute('aria-label','Podgląd zdjęcia grupy');
+  modal.hidden=true;
+  modal.innerHTML=`<div class="lightbox-dialog"><div class="lightbox-top"><div class="lightbox-title"><b id="lightboxPlaceName"></b><small id="lightboxCounter"></small></div><button type="button" class="lightbox-close" id="lightboxCloseBtn" aria-label="Zamknij podgląd">✕</button></div><div class="lightbox-stage"><button type="button" class="lightbox-nav prev" id="lightboxPrevBtn" aria-label="Poprzednie zdjęcie">‹</button><img id="lightboxImg" class="lightbox-img" src="" alt=""><button type="button" class="lightbox-nav next" id="lightboxNextBtn" aria-label="Następne zdjęcie">›</button></div><div class="lightbox-footer"><div class="lightbox-meta"><p id="lightboxCaption"></p><small id="lightboxAuthorDate"></small></div><div class="lightbox-actions" id="lightboxActionsBar"><label class="lightbox-btn primary" id="lightboxReplaceLabel"><span>🔄 Zamień zdjęcie</span><input type="file" id="lightboxReplaceInput" accept="image/*"></label><button type="button" class="lightbox-btn danger" id="lightboxDeleteBtn">🗑️ Usuń zdjęcie</button><a class="lightbox-btn" id="lightboxRawLink" href="#" target="_blank" rel="noopener">↗ Oryginał</a></div><div class="lightbox-confirm" id="lightboxConfirmBar" hidden><span>Na pewno usunąć to zdjęcie z galerii grupy?</span><div class="lightbox-confirm-btns"><button type="button" class="lightbox-btn danger-solid" id="lightboxConfirmDeleteBtn">Tak, usuń</button><button type="button" class="lightbox-btn" id="lightboxCancelDeleteBtn">Anuluj</button></div></div></div></div>`;
+  document.body.appendChild(modal);
+
+  modal.addEventListener('click',e=>{
+    if(e.target===modal&&!lightboxState.busy)closePhotoLightbox();
+  });
+  modal.querySelector('#lightboxCloseBtn').addEventListener('click',()=>{
+    if(!lightboxState.busy)closePhotoLightbox();
+  });
+  modal.querySelector('#lightboxPrevBtn').addEventListener('click',()=>{
+    if(lightboxState.busy)return;
+    const list=cloudPhotosByPlace[lightboxState.placeId]||[];
+    if(list.length<2)return;
+    lightboxState.index=(lightboxState.index-1+list.length)%list.length;
+    lightboxState.photoId=list[lightboxState.index]?.id||null;
+    lightboxState.confirmDelete=false;
+    renderPhotoLightbox();
+  });
+  modal.querySelector('#lightboxNextBtn').addEventListener('click',()=>{
+    if(lightboxState.busy)return;
+    const list=cloudPhotosByPlace[lightboxState.placeId]||[];
+    if(list.length<2)return;
+    lightboxState.index=(lightboxState.index+1)%list.length;
+    lightboxState.photoId=list[lightboxState.index]?.id||null;
+    lightboxState.confirmDelete=false;
+    renderPhotoLightbox();
+  });
+  modal.querySelector('#lightboxDeleteBtn').addEventListener('click',()=>{
+    if(lightboxState.busy)return;
+    lightboxState.confirmDelete=true;
+    renderPhotoLightbox();
+  });
+  modal.querySelector('#lightboxCancelDeleteBtn').addEventListener('click',()=>{
+    if(lightboxState.busy)return;
+    lightboxState.confirmDelete=false;
+    renderPhotoLightbox();
+  });
+  modal.querySelector('#lightboxConfirmDeleteBtn').addEventListener('click',async()=>{
+    if(lightboxState.busy)return;
+    const list=cloudPhotosByPlace[lightboxState.placeId]||[];
+    const photo=list[lightboxState.index];
+    if(!photo)return;
+    lightboxState.busy=true;
+    renderPhotoLightbox();
+    try{
+      await deleteGroupPhoto(photo);
+      const remaining=cloudPhotosByPlace[lightboxState.placeId]||[];
+      lightboxState.busy=false;
+      lightboxState.confirmDelete=false;
+      if(!remaining.length){
+        closePhotoLightbox();
+      }else{
+        lightboxState.index=Math.min(lightboxState.index,remaining.length-1);
+        lightboxState.photoId=remaining[lightboxState.index]?.id||null;
+        renderPhotoLightbox();
+      }
+    }catch(err){
+      lightboxState.busy=false;
+      renderPhotoLightbox();
+      showToast('Nie udało się usunąć zdjęcia: '+(err?.message||err));
+    }
+  });
+  const replaceInput=modal.querySelector('#lightboxReplaceInput');
+  replaceInput.addEventListener('change',async()=>{
+    const file=replaceInput.files?.[0];
+    if(!file||lightboxState.busy)return;
+    const list=cloudPhotosByPlace[lightboxState.placeId]||[];
+    const oldPhoto=list[lightboxState.index];
+    if(!oldPhoto){replaceInput.value='';return;}
+    lightboxState.busy=true;
+    lightboxState.confirmDelete=false;
+    renderPhotoLightbox('⏳ Zamienianie zdjęcia…');
+    try{
+      const newPhoto=await replaceGroupPhoto(oldPhoto,file);
+      const updatedList=cloudPhotosByPlace[lightboxState.placeId]||[];
+      const newIdx=newPhoto?updatedList.findIndex(p=>p.id===newPhoto.id):0;
+      lightboxState.index=newIdx>=0?newIdx:0;
+      lightboxState.photoId=updatedList[lightboxState.index]?.id||null;
+      lightboxState.busy=false;
+      renderPhotoLightbox();
+    }catch(err){
+      lightboxState.busy=false;
+      renderPhotoLightbox();
+      showToast('Nie udało się zamienić zdjęcia: '+(err?.message||err));
+    }finally{
+      replaceInput.value='';
+    }
+  });
+  document.addEventListener('keydown',e=>{
+    const box=document.getElementById('photoLightbox');
+    if(!box||box.hidden||lightboxState.busy)return;
+    if(e.key==='Escape')closePhotoLightbox();
+    else if(e.key==='ArrowLeft')box.querySelector('#lightboxPrevBtn')?.click();
+    else if(e.key==='ArrowRight')box.querySelector('#lightboxNextBtn')?.click();
+  });
+  return modal;
+}
+function openPhotoLightbox(placeId,index=0){
+  const list=cloudPhotosByPlace[placeId]||[];
+  if(!list.length)return;
+  const safeIndex=Math.max(0,Math.min(index,list.length-1));
+  lightboxState={placeId,index:safeIndex,photoId:list[safeIndex]?.id||null,busy:false,confirmDelete:false};
+  ensurePhotoLightbox();
+  document.body.style.overflow='hidden';
+  renderPhotoLightbox();
+}
+function closePhotoLightbox(){
+  const modal=document.getElementById('photoLightbox');
+  if(modal)modal.hidden=true;
+  lightboxState={placeId:null,index:0,photoId:null,busy:false,confirmDelete:false};
+  document.body.style.overflow='';
+}
+function syncLightboxWithPhotos(){
+  const modal=document.getElementById('photoLightbox');
+  if(!modal||modal.hidden||!lightboxState.placeId)return;
+  const list=cloudPhotosByPlace[lightboxState.placeId]||[];
+  if(!list.length){
+    closePhotoLightbox();
+    return;
+  }
+  if(lightboxState.photoId){
+    const found=list.findIndex(p=>p.id===lightboxState.photoId);
+    if(found>=0)lightboxState.index=found;
+    else if(lightboxState.index>=list.length)lightboxState.index=list.length-1;
+  }
+  lightboxState.photoId=list[lightboxState.index]?.id||null;
+  renderPhotoLightbox();
+}
+function renderPhotoLightbox(busyText=''){
+  const modal=ensurePhotoLightbox();
+  const list=cloudPhotosByPlace[lightboxState.placeId]||[];
+  const photo=list[lightboxState.index];
+  if(!photo){
+    closePhotoLightbox();
+    return;
+  }
+  const placeName=placeById[lightboxState.placeId]?.name||'Zdjęcie grupy';
+  modal.querySelector('#lightboxPlaceName').textContent=placeName;
+  modal.querySelector('#lightboxCounter').textContent=`${lightboxState.index+1} / ${list.length}`;
+  const img=modal.querySelector('#lightboxImg');
+  img.src=photo.url||'';
+  img.alt=photo.caption||placeName;
+
+  const captionEl=modal.querySelector('#lightboxCaption');
+  captionEl.textContent=photo.caption||'';
+  captionEl.hidden=!photo.caption;
+
+  const metaParts=[];
+  if(photo.author_name)metaParts.push(`Autor: ${photo.author_name}`);
+  const formattedDate=formatPhotoDate(photo.created_at);
+  if(formattedDate)metaParts.push(formattedDate);
+  modal.querySelector('#lightboxAuthorDate').textContent=metaParts.join(' · ');
+
+  const prevBtn=modal.querySelector('#lightboxPrevBtn');
+  const nextBtn=modal.querySelector('#lightboxNextBtn');
+  prevBtn.hidden=list.length<=1;
+  nextBtn.hidden=list.length<=1;
+  prevBtn.disabled=lightboxState.busy;
+  nextBtn.disabled=lightboxState.busy;
+
+  modal.querySelector('#lightboxRawLink').href=photo.url||'#';
+  const replaceLabelSpan=modal.querySelector('#lightboxReplaceLabel span');
+  const replaceInput=modal.querySelector('#lightboxReplaceInput');
+  const deleteBtn=modal.querySelector('#lightboxDeleteBtn');
+  const confirmDeleteBtn=modal.querySelector('#lightboxConfirmDeleteBtn');
+  const cancelDeleteBtn=modal.querySelector('#lightboxCancelDeleteBtn');
+  const closeBtn=modal.querySelector('#lightboxCloseBtn');
+
+  replaceLabelSpan.textContent=busyText||'🔄 Zamień zdjęcie';
+  replaceInput.disabled=lightboxState.busy;
+  deleteBtn.disabled=lightboxState.busy;
+  confirmDeleteBtn.disabled=lightboxState.busy;
+  confirmDeleteBtn.textContent=lightboxState.busy?'Usuwanie…':'Tak, usuń';
+  cancelDeleteBtn.disabled=lightboxState.busy;
+  closeBtn.disabled=lightboxState.busy;
+
+  const actionsBar=modal.querySelector('#lightboxActionsBar');
+  const confirmBar=modal.querySelector('#lightboxConfirmBar');
+  actionsBar.hidden=lightboxState.confirmDelete;
+  confirmBar.hidden=!lightboxState.confirmDelete;
+
+  modal.hidden=false;
 }
 async function decodeImageSource(file){
   try{
@@ -439,11 +647,38 @@ async function uploadSingleGroupPhoto(placeId,file,caption=''){
   const path=`${CLOUD_TRIP_ID}/${safePlace}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
   const {error:uploadError}=await cloudClient.storage.from(CLOUD_BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
   if(uploadError)throw uploadError;
-  const {error:rowError}=await cloudClient.from('trip_photos').insert({trip_id:CLOUD_TRIP_ID,place_id:placeId,storage_path:path,caption:caption.slice(0,100),author_name:groupNickname()});
+  const {data:inserted,error:rowError}=await cloudClient.from('trip_photos').insert({trip_id:CLOUD_TRIP_ID,place_id:placeId,storage_path:path,caption:caption.slice(0,100),author_name:groupNickname()}).select('id,place_id,storage_path,caption,author_name,created_at').single();
   if(rowError){
     await cloudClient.storage.from(CLOUD_BUCKET).remove([path]);
     throw rowError;
   }
+  return inserted;
+}
+async function deleteGroupPhoto(photo){
+  if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
+  if(!photo?.id||!photo?.storage_path)throw new Error('Brak danych zdjęcia do usunięcia.');
+  const {error:rowError}=await cloudClient.from('trip_photos').delete().eq('id',photo.id).eq('trip_id',CLOUD_TRIP_ID);
+  if(rowError)throw rowError;
+  const {error:storageError}=await cloudClient.storage.from(CLOUD_BUCKET).remove([photo.storage_path]);
+  if(storageError)console.warn('Storage cleanup warning:',storageError);
+  await loadCloudPhotos();
+  renderAllPlaceViews();
+  showToast('Zdjęcie zostało usunięte.');
+}
+async function replaceGroupPhoto(oldPhoto,newFile){
+  if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
+  if(!oldPhoto?.id||!oldPhoto?.place_id)throw new Error('Nie znaleziono zdjęcia do zamiany.');
+  const inserted=await uploadSingleGroupPhoto(oldPhoto.place_id,newFile,oldPhoto.caption||'');
+  const {error:rowError}=await cloudClient.from('trip_photos').delete().eq('id',oldPhoto.id).eq('trip_id',CLOUD_TRIP_ID);
+  if(rowError)console.warn('Old photo DB delete warning:',rowError);
+  if(oldPhoto.storage_path){
+    const {error:storageError}=await cloudClient.storage.from(CLOUD_BUCKET).remove([oldPhoto.storage_path]);
+    if(storageError)console.warn('Old photo storage delete warning:',storageError);
+  }
+  await loadCloudPhotos();
+  renderAllPlaceViews();
+  showToast('Zdjęcie zostało zamienione.');
+  return inserted;
 }
 async function uploadGroupPhotos(placeId,files,caption='',onProgress){
   if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
@@ -540,7 +775,7 @@ async function handleCloudSession(session){
           renderAllPlaceViews();
         })
         .on('postgres_changes',{event:'*',schema:'public',table:'trip_photos',filter:`trip_id=eq.${CLOUD_TRIP_ID}`},async()=>{
-          try{await loadCloudPhotos();renderAllPlaceViews();}catch(err){console.warn('Photo refresh failed',err);}
+          try{await loadCloudPhotos();renderAllPlaceViews();syncLightboxWithPhotos();}catch(err){console.warn('Photo refresh failed',err);}
         })
         .subscribe();
       cloudReady=true;
