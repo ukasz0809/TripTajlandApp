@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102b46">
+  <meta name="description" content="Interaktywny planer podróży po Tajlandii – Bangkok, Phuket i Pattaya, 29.11–12.12.2026.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <title>Tajlandia 2026 – planer podróży</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="Strona główna"><span class="brand-mark">TH</span><span><b>TAJLANDIA</b><small>PLANER PODRÓŻY · 2026</small></span></a>
+    <button id="installBtn" class="install-btn">＋ Zainstaluj</button>
+  </header>
+  <main>
+    <section id="home" class="hero">
+      <img class="hero-image" src="assets/bangkok-twilight.webp" alt="Ilustracyjna panorama świątyni nad rzeką o zachodzie słońca">
+      <div class="hero-shade"></div>
+      <div class="hero-content">
+        <p class="eyebrow">29 LISTOPADA – 12 GRUDNIA 2026 · 4 OSOBY</p>
+        <h1>Tajlandia,<br><em>zobaczmy więcej.</em></h1>
+        <p class="hero-sub">Bangkok · Phuket · Pattaya</p>
+        <div class="hero-pills"><span>✈ 3 regiony</span><span>◷ 14 dni</span><span>⌖ plan dzień po dniu</span></div>
+      </div>
+    </section>
+
+    <section class="trip-facts content-wrap">
+      <div><small>PRZYLOT DO BANGKOKU</small><b>01.12 · 12:10</b></div>
+      <div><small>HOTEL W BANGKOKU</small><b>I Residence Silom</b></div>
+      <div><small>POWRÓT</small><b>12.12 · 01:30</b></div>
+      <div><small>UCZESTNICY</small><b>4 osoby</b></div>
+    </section>
+
+    <nav class="main-nav" aria-label="Nawigacja aplikacji">
+      <button class="nav-btn active" data-tab="days">☷ <span>Plan dni</span></button>
+      <button class="nav-btn" data-tab="map">⌖ <span>Mapa</span></button>
+      <button class="nav-btn" data-tab="places">☆ <span>Miejsca</span></button>
+      <button class="nav-btn" data-tab="practical">✓ <span>Praktycznie</span></button>
+    </nav>
+
+    <section id="tab-days" class="tab-panel active content-wrap">
+      <div class="section-heading"><div><p class="eyebrow dark">WASZA PODRÓŻ</p><h2>Plan dzień po dniu</h2></div><div class="people-chip">4 podróżnych</div></div>
+      <div id="dayStrip" class="day-strip" aria-label="Wybierz dzień"></div>
+      <div id="dayDetail" class="day-detail"></div>
+    </section>
+
+    <section id="tab-map" class="tab-panel content-wrap">
+      <div class="section-heading"><div><p class="eyebrow dark">ORIENTACJA W TERENIE</p><h2>Mapa tras</h2></div><div class="map-key"><span class="key-dot"></span> kolejność</div></div>
+      <div class="map-controls">
+        <label>Region<select id="regionSelect"><option value="bangkok">Bangkok</option><option value="phuket">Phuket i Phi Phi</option><option value="pattaya">Pattaya i Koh Larn</option></select></label>
+        <label>Dzień<select id="mapDaySelect"><option value="all">Wszystkie dni regionu</option></select></label>
+      </div>
+      <div id="map" role="application" aria-label="Interaktywna mapa punktów podróży"></div>
+      <p class="map-disclaimer">Linie na mapie pokazują kolejność i orientacyjne połączenia między punktami — nie są dokładną nawigacją uliczną ani śladem rejsu. Do rzeczywistego prowadzenia użyj przycisku „Nawiguj” przy przystanku. Podkład mapowy wymaga internetu.</p>
+      <div id="mapRouteList" class="route-list"></div>
+    </section>
+
+    <section id="tab-places" class="tab-panel content-wrap">
+      <div class="section-heading"><div><p class="eyebrow dark">ATRAKCJE I PUNKTY</p><h2>Twoja lista miejsc</h2></div></div>
+      <div class="filter-row"><input id="placeSearch" type="search" placeholder="Szukaj atrakcji, plaży, klubu…" aria-label="Szukaj miejsc"><select id="placeRegion"><option value="all">Wszystkie regiony</option><option value="bangkok">Bangkok</option><option value="phuket">Phuket</option><option value="pattaya">Pattaya</option></select></div>
+      <div id="placeList" class="place-list"></div>
+    </section>
+
+    <section id="tab-practical" class="tab-panel content-wrap">
+      <div class="section-heading"><div><p class="eyebrow dark">PRZED I W TRAKCIE WYJAZDU</p><h2>Informacje praktyczne</h2></div></div>
+      <div class="practical-grid">
+        <article class="info-card"><span class="info-icon">📲</span><h3>Instalacja na Androidzie</h3><p>Po opublikowaniu aplikacji pod adresem HTTPS otwórz ją w Chrome na telefonie. Wybierz „Zainstaluj aplikację” lub menu ⋮ → „Dodaj do ekranu głównego”. Sama paczka ZIP nie instaluje się bezpośrednio jak APK.</p><a href="README_PL.md" target="_blank">Instrukcja instalacji ↗</a></article>
+        <article class="info-card"><span class="info-icon">🛂</span><h3>Wjazd do Tajlandii</h3><p>Przed podróżą sprawdź aktualne zasady bezwizowego wjazdu dla obywateli Polski. Wypełnij TDAC w oficjalnym systemie w ciągu 3 dni przed przylotem — osobno dla każdego podróżnego.</p><a href="https://tdac.immigration.go.th/" target="_blank" rel="noopener">Oficjalny TDAC ↗</a></article>
+        <article class="info-card"><span class="info-icon">🇨🇳</span><h3>Przesiadka w Pekinie</h3><p>Trasa Polska–Chiny–Tajlandia może kwalifikować się do tranzytu bezwizowego, ale o wyjściu z lotniska decyduje chińska kontrola graniczna. 30.11 jest poniedziałek, więc główne obiekty mogą być zamknięte. Rekomendacja planu: zostać na lotnisku.</p><a href="https://en.nia.gov.cn/" target="_blank" rel="noopener">Chińska administracja imigracyjna ↗</a></article>
+        <article class="info-card"><span class="info-icon">🅿️</span><h3>Parking w Warszawie</h3><p>Porównywaliśmy parking zewnętrzny przy Hołubcowej i oficjalny P4 na lotnisku. Wstępny przedział z poradnika: około 165–270 PLN. Cena zależy od godzin i dostępności — sprawdź dokładny koszyk rezerwacji.</p><a href="https://www.lotnisko-chopina.pl/parking.html" target="_blank" rel="noopener">Parking Lotniska Chopina ↗</a></article>
+        <article class="info-card"><span class="info-icon">✈️</span><h3>Loty krajowe</h3><p>W planie roboczym: 03.12 BKK–HKT PG275 10:25 oraz 05.12 HKT–BKK PG280 22:00. Godziny traktuj jako plan wymagający ponownego potwierdzenia w rezerwacji przewoźnika.</p><a href="https://www.bangkokair.com/" target="_blank" rel="noopener">Bangkok Airways ↗</a></article>
+        <article class="info-card"><span class="info-icon">🚕</span><h3>Transport w miastach</h3><p>W Bangkoku korzystajcie z BTS, MRT, łodzi rzecznych i Grab. W Phuket najwygodniejszy będzie kierowca lub Grab. W Pattayi przydatne są songthaew, taxi i prom z Bali Hai Pier.</p><a href="https://www.google.com/maps" target="_blank" rel="noopener">Google Maps ↗</a></article>
+        <article class="info-card"><span class="info-icon">💱</span><h3>Płatności i budżet</h3><p>Waluta: baht tajski (THB). Miejcie kartę oraz trochę gotówki na targi, promy i mniejsze punkty. Ceny atrakcji w aplikacji są orientacyjne i mogą się zmienić.</p><a href="https://www.tourismthailand.org/" target="_blank" rel="noopener">Tourism Authority of Thailand ↗</a></article>
+      </div>
+      <div class="check-card"><div class="check-title"><div><p class="eyebrow dark">DO ODHACZENIA</p><h3>Lista przedwyjazdowa</h3></div><strong id="checkProgress">0/12</strong></div><div class="progress"><span id="checkBar"></span></div><div id="checkList" class="check-list"></div></div>
+      <div class="notice"><b>Ważne:</b> aplikacja porządkuje plan i dane z przygotowanego poradnika. Nie jest systemem rezerwacji ani nawigacją gwarantującą aktualne ceny, rozkłady, otwarcia czy warunki wjazdu. Przed każdym przejazdem i wejściem sprawdź komunikaty operatora.</div>
+    </section>
+
+    <footer class="footer"><span>THAILAND TRIP PLANNER · 2026</span><span>Wersja grupowa · 4 osoby</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>
