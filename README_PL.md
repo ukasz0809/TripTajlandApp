@@ -51,3 +51,40 @@ To PWA, nie natywny plik APK. Do instalacji wymaga adresu HTTPS. Podkład mapy i
 - Przy odwiedzonym miejscu można wpisać krótki komentarz (do 180 znaków).
 - Dane są zapisywane lokalnie na urządzeniu w przeglądarce (localStorage); nie synchronizują się automatycznie pomiędzy telefonami.
 - Odznaczenie miejsca usuwa datę wizyty i status, aby można było skorygować pomyłkę.
+
+
+## v3.3 – wspólny dziennik grupy: zdjęcia i postęp na wszystkich telefonach
+
+### Co dodano
+- Dodawanie zdjęć do konkretnej atrakcji z telefonu (wybór z galerii lub aparatu).
+- Wspólna galeria zdjęć pod atrakcją w widokach „Plan dni”, „Miejsca” i „Checklista”.
+- Synchronizacja statusu odwiedzin, dat i komentarzy pomiędzy urządzeniami.
+- Odświeżanie zmian na pozostałych telefonach w czasie rzeczywistym (Supabase Realtime).
+- Zdjęcia są zmniejszane do maksymalnie 1600 px i zapisywane jako JPEG, limit 5 MB.
+
+### Ważne: potrzebny jest backend w chmurze
+Sama statyczna strona PWA i localStorage nie mogą udostępniać zdjęć pomiędzy telefonami. Do wspólnego dziennika wymagany jest projekt Supabase. Paczka zawiera gotowy front-end i plik `supabase-setup.sql`, ale projekt chmurowy należy założyć i skonfigurować samodzielnie.
+
+### Jednorazowa konfiguracja Supabase
+1. Załóż projekt na https://supabase.com/ i zapisz hasło bazy danych w bezpiecznym miejscu.
+2. W projekcie otwórz **SQL Editor → New query**, wklej cały plik `supabase-setup.sql` i kliknij **Run**.
+3. W **Authentication → Users** utwórz jedno wspólne konto grupy (e-mail i hasło). Wszyscy uczestnicy mogą logować się na to konto na swoich telefonach.
+4. W ustawieniach Authentication wyłącz publiczne rejestracje / sign-ups. Projekt jest przeznaczony wyłącznie dla zamkniętej grupy; polityki RLS ze skryptu dopuszczają współdzielenie danych przez zalogowanych użytkowników tego projektu.
+5. W **Project Settings → API** skopiuj **Project URL** oraz **Publishable key** (albo starszy `anon` key).
+6. Otwórz `cloud-config.js` i wstaw te dwie wartości w pola `supabaseUrl` i `supabaseAnonKey`. Nie wstawiaj klucza `service_role`, `secret` ani hasła do bazy danych.
+7. Opublikuj zawartość katalogu aplikacji na tym samym hostingu HTTPS, zastępując poprzednie pliki.
+8. Otwórz aplikację na każdym telefonie, wejdź w **Praktycznie → Wspólny dziennik podróży** i zaloguj się danymi konta grupy. Ustaw własny podpis na danym telefonie.
+
+### Jak działa współdzielenie
+- Wszystkie cztery telefony korzystają ze wspólnego konta grupy i tego samego `CLOUD_TRIP_ID` ustawionego w app.js.
+- Postęp, data odwiedzin i komentarz są zapisywane w tabeli `trip_visits`.
+- Zdjęcia są przechowywane w prywatnym bucket `thai-trip-photos`, a ich opisy w tabeli `trip_photos`. Do wyświetlania aplikacja pobiera czasowe podpisane adresy zdjęć.
+- Zmiany w odwiedzinach i nowe zdjęcia są przesyłane do pozostałych urządzeń przez Supabase Realtime. Jeśli telefon jest offline, lokalny widok nadal działa, ale synchronizacja nastąpi po zalogowaniu i połączeniu z internetem.
+- Przy pierwszym logowaniu lokalna checklista z danego telefonu zostaje połączona z danymi chmurowymi. W przypadku konfliktu pierwszeństwo ma rekord już zapisany w chmurze.
+
+### Koszty i ograniczenia
+- Plan Supabase Free ma obecnie 1 GB przestrzeni na pliki i limit maksymalnego rozmiaru pojedynczego pliku do 50 MB; aplikacja ogranicza własne zdjęcia do 5 MB po kompresji.
+- Bezpłatne projekty mogą zostać wstrzymane po tygodniu niskiej aktywności. Przed wyjazdem sprawdź status projektu w panelu Supabase.
+- Użycie transferu i przechowywania ponad limity może wymagać płatnego planu. Sprawdź aktualne limity na https://supabase.com/pricing.
+- Konto jest współdzielone, więc aplikacja rozróżnia podpis zdjęcia zapisany lokalnie na danym telefonie, ale nie zapewnia indywidualnych kont ani indywidualnego dostępu dla każdego uczestnika.
+- Nie wysyłaj nikomu klucza `service_role`. Klucz publishable/anon może być użyty w aplikacji przeglądarkowej, bo dostęp kontrolują polityki RLS.

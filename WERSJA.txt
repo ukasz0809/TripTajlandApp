@@ -1,2 +1,2 @@
-Tajlandia PWA – wersja 3.2
-Nowość: checklista odwiedzonych atrakcji, daty wizyt i komentarze zapisywane lokalnie.
+Tajlandia PWA v3.3
+Wspólny dziennik grupy: synchronizacja odwiedzin i zdjęć przez Supabase.

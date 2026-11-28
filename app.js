@@ -76,6 +76,15 @@ const visitablePlaceIds = new Set(places
   .filter(p=>!['hotel-bkk','tha-tien','bkk-airport','phuket-airport','ekkamai','bali-hai'].includes(p.id))
   .map(p=>p.id));
 const VISITED_STORAGE_KEY = 'thai-visited-v1';
+const CLOUD_BUCKET = 'thai-trip-photos';
+const PENDING_SYNC_KEY = 'thai-cloud-pending-v1';
+const CLOUD_TRIP_ID = 'thailand-2026-four-travelers';
+let cloudClient = null;
+let cloudSession = null;
+let cloudChannel = null;
+let cloudPhotosByPlace = {};
+let cloudReady = false;
+let visitSyncTimers = {};
 let selectedDay = '2026-12-01';
 let map = null;
 let mapLayers = [];
@@ -122,6 +131,10 @@ function saveVisitComment(placeId,comment){
   if(!saved[placeId])return;
   saved[placeId].comment=comment.slice(0,180);
   localStorage.setItem(VISITED_STORAGE_KEY,JSON.stringify(saved));
+  if(cloudClient && cloudSession){
+    clearTimeout(visitSyncTimers[placeId]);
+    visitSyncTimers[placeId]=setTimeout(()=>syncVisitToCloud(placeId,saved[placeId]),700);
+  }
 }
 function setVisited(placeId,checked){
   if(!visitablePlaceIds.has(placeId))return;
@@ -129,6 +142,7 @@ function setVisited(placeId,checked){
   if(checked)saved[placeId]={date:localDateIso(),comment:saved[placeId]?.comment||''};
   else delete saved[placeId];
   localStorage.setItem(VISITED_STORAGE_KEY,JSON.stringify(saved));
+  if(cloudClient && cloudSession)syncVisitToCloud(placeId,saved[placeId]||null);
   renderDayDetail();
   renderPlaces();
   renderVisitChecklist();
@@ -159,7 +173,7 @@ function renderDayDetail(){
     const mapBtn=p?`<button class="small-action" data-focus="${p.id}">⌖ Pokaż na mapie</button>`:'';
     const visited=p&&visitablePlaceIds.has(p.id)&&getVisit(p.id);
     const visitControl=p?visitEditorMarkup(p.id,true):'';
-    return `<article class="event ${visited?'visited-event':''}"><div class="event-time">${e.time}</div><div class="event-heading-row"><h4 class="${visited?'visited-name':''}">${e.title}</h4>${visited?`<span class="visit-date">✓ ${formatVisitDate(visited.date)}</span>`:''}</div><p>${e.desc||''}</p><div class="event-meta">${e.transport?`<span class="meta-chip">⇄ ${e.transport}</span>`:''}${p?`<span class="meta-chip">${p.category}</span>`:''}</div>${e.note?`<p style="margin-top:8px;color:#98703a;font-size:11px"><b>Wskazówka:</b> ${e.note}</p>`:''}${visitControl}<div class="event-actions">${mapBtn}${directions}</div></article>`;
+    return `<article class="event ${visited?'visited-event':''}"><div class="event-time">${e.time}</div><div class="event-heading-row"><h4 class="${visited?'visited-name':''}">${e.title}</h4>${visited?`<span class="visit-date">✓ ${formatVisitDate(visited.date)}</span>`:''}</div><p>${e.desc||''}</p><div class="event-meta">${e.transport?`<span class="meta-chip">⇄ ${e.transport}</span>`:''}${p?`<span class="meta-chip">${p.category}</span>`:''}</div>${e.note?`<p style="margin-top:8px;color:#98703a;font-size:11px"><b>Wskazówka:</b> ${e.note}</p>`:''}${visitControl}${p&&visitablePlaceIds.has(p.id)?photoGalleryMarkup(p.id,true):''}<div class="event-actions">${mapBtn}${directions}</div></article>`;
   }).join('');
   const noteKey='note-'+d.id;
   detail.innerHTML=`<div class="day-banner"><div><div class="day-region">${d.date}.2026 · ${d.dow} · ${d.region.toUpperCase()}</div><h3>${d.title}</h3><p>${d.summary}</p></div><div style="font-size:30px">${d.region==='Bangkok'?'🏙️':d.region==='Phuket'?'🏝️':d.region==='Pattaya'?'🌊':'✈️'}</div></div><div class="day-content"><div class="timeline">${events}</div><div class="day-note"><label for="dayNote">Wasze notatki do tego dnia (zapisywane na tym urządzeniu)</label><textarea id="dayNote" placeholder="Np. numer rezerwacji, godzina odbioru, adres hotelu…">${escapeHtml(localStorage.getItem(noteKey)||'')}</textarea></div></div>`;
@@ -167,9 +181,10 @@ function renderDayDetail(){
   detail.querySelectorAll('[data-focus]').forEach(btn=>btn.addEventListener('click',()=>{const p=placeById[btn.dataset.focus];switchTab('map');document.getElementById('regionSelect').value=p.region;document.getElementById('mapDaySelect').value=d.id;renderMap();setTimeout(()=>focusPlace(p.id),250);}));
   detail.querySelectorAll('[data-from]').forEach(btn=>btn.addEventListener('click',()=>{const a=placeById[btn.dataset.from],b=placeById[btn.dataset.to];navigate(a,b,btn.dataset.mode==='walking'?'walking':'driving');}));
   bindVisitEditors(detail);
+  bindPhotoUploads(detail);
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function switchTab(tab){document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${tab}`));if(tab==='map'){setTimeout(()=>{if(map)map.invalidateSize();else initMap();renderMap();},130);}if(tab==='places')renderPlaces();if(tab==='checklist')renderVisitChecklist();}
+function switchTab(tab){document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${tab}`));if(tab==='map'){setTimeout(()=>{if(map)map.invalidateSize();else initMap();renderMap();},130);}if(tab==='places')renderPlaces();if(tab==='checklist')renderVisitChecklist();if(tab==='practical')renderCloudPanel();}
 document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 function iconForRegion(region){return region==='bangkok'?'#2876a7':region==='phuket'?'#2a9c92':'#c78342';}
 function initMap(){
@@ -235,11 +250,12 @@ function renderPlaces(){
   const filtered=places.filter(p=>(r==='all'||p.region===r)&&`${p.name} ${p.category} ${p.description}`.toLowerCase().includes(q));
   document.getElementById('placeList').innerHTML=filtered.map(p=>{
     const visit=visitablePlaceIds.has(p.id)?getVisit(p.id):null;
-    return `<article class="place-card ${visit?'place-visited':''}"><div class="place-top"><h3 class="${visit?'visited-name':''}">${p.name}</h3><span class="place-tag">${p.category}</span></div><p>${p.description}</p><div class="place-facts"><div><small>CENA · OS. / 4 OS.</small><b>${p.adult} / ${p.four}</b></div><div><small>GODZINY</small><b>${p.hours}</b></div><div><small>NAJLEPSZA PORA</small><b>${p.best}</b></div><div><small>OD BAZY</small><b>${p.distance}</b></div><div><small>TRANSPORT</small><b>${p.transport}</b></div><div><small>ZAPAS CZASU</small><b>${p.buffer}</b></div></div>${p.source?`<p style="font-size:10px;color:#98703a"><b>Do sprawdzenia:</b> ${p.source}</p>`:''}${visitablePlaceIds.has(p.id)?visitEditorMarkup(p.id):''}<div class="event-actions"><button class="small-action primary" data-map-place="${p.id}">⌖ Pokaż na mapie</button><button class="small-action" data-copy-place="${p.id}">⧉ Kopiuj nazwę</button></div></article>`;
+    return `<article class="place-card ${visit?'place-visited':''}"><div class="place-top"><h3 class="${visit?'visited-name':''}">${p.name}</h3><span class="place-tag">${p.category}</span></div><p>${p.description}</p><div class="place-facts"><div><small>CENA · OS. / 4 OS.</small><b>${p.adult} / ${p.four}</b></div><div><small>GODZINY</small><b>${p.hours}</b></div><div><small>NAJLEPSZA PORA</small><b>${p.best}</b></div><div><small>OD BAZY</small><b>${p.distance}</b></div><div><small>TRANSPORT</small><b>${p.transport}</b></div><div><small>ZAPAS CZASU</small><b>${p.buffer}</b></div></div>${p.source?`<p style="font-size:10px;color:#98703a"><b>Do sprawdzenia:</b> ${p.source}</p>`:''}${visitablePlaceIds.has(p.id)?visitEditorMarkup(p.id)+photoGalleryMarkup(p.id):''}<div class="event-actions"><button class="small-action primary" data-map-place="${p.id}">⌖ Pokaż na mapie</button><button class="small-action" data-copy-place="${p.id}">⧉ Kopiuj nazwę</button></div></article>`;
   }).join('');
   document.querySelectorAll('[data-map-place]').forEach(btn=>btn.addEventListener('click',()=>{const p=placeById[btn.dataset.mapPlace];switchTab('map');document.getElementById('regionSelect').value=p.region;document.getElementById('mapDaySelect').value='all';renderMap();setTimeout(()=>focusPlace(p.id),200);}));
   document.querySelectorAll('[data-copy-place]').forEach(btn=>btn.addEventListener('click',()=>{navigator.clipboard?.writeText(placeById[btn.dataset.copyPlace].name).then(()=>showToast('Skopiowano nazwę miejsca')).catch(()=>showToast(placeById[btn.dataset.copyPlace].name));}));
   bindVisitEditors(document.getElementById('placeList'));
+  bindPhotoUploads(document.getElementById('placeList'));
 }
 document.getElementById('placeSearch').addEventListener('input',renderPlaces);
 document.getElementById('placeRegion').addEventListener('change',renderPlaces);
@@ -269,14 +285,197 @@ function renderVisitChecklist(){
     const visit=saved[p.id];
     const schedule=getPlaceSchedule(p.id);
     const planText=schedule.length?`W planie: ${schedule.map(x=>`${x.date} · ${x.time}`).join(' / ')}`:'Opcjonalnie – poza głównym harmonogramem';
-    return `<article class="visit-card ${visit?'is-visited':''}"><div class="visit-card-main"><div class="visit-card-title"><h4 class="${visit?'visited-name':''}">${p.name}</h4><span class="place-tag">${p.category}</span></div><p class="visit-plan">${planText}</p><p class="visit-desc">${p.description}</p></div>${visitEditorMarkup(p.id)}</article>`;
+    return `<article class="visit-card ${visit?'is-visited':''}"><div class="visit-card-main"><div class="visit-card-title"><h4 class="${visit?'visited-name':''}">${p.name}</h4><span class="place-tag">${p.category}</span></div><p class="visit-plan">${planText}</p><p class="visit-desc">${p.description}</p></div>${visitEditorMarkup(p.id)}${photoGalleryMarkup(p.id)}</article>`;
   }).join('')}</div></section>`).join(''):'<div class="empty-visits">Nie znaleziono miejsc dla wybranych filtrów.</div>';
   bindVisitEditors(document.getElementById('visitChecklist'));
+  bindPhotoUploads(document.getElementById('visitChecklist'));
 }
 ['visitSearch','visitRegion','visitStatus'].forEach(id=>{
   const el=document.getElementById(id);
   el.addEventListener(id==='visitSearch'?'input':'change',renderVisitChecklist);
 });
+
+// --- Wspólny dziennik podróży: logowanie, synchronizacja postępu i zdjęć ---
+function cloudConfig(){return window.TAJLANDIA_CLOUD||{};}
+function cloudConfigured(){const c=cloudConfig();return !!(c.supabaseUrl&&c.supabaseAnonKey&&!String(c.supabaseUrl).includes('UZUPELNIJ')&&!String(c.supabaseAnonKey).includes('UZUPELNIJ'));}
+function groupNickname(){return (localStorage.getItem('thai-group-nickname')||'Uczestnik').slice(0,32);}
+function renderCloudPanel(){
+  const panel=document.getElementById('cloudPanel');
+  if(!panel)return;
+  if(!cloudConfigured()){
+    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Zdjęcia i postęp całej grupy</h3></div><span class="cloud-status offline">Niepołączono</span></div><p>Żeby zdjęcia i odhaczone atrakcje były widoczne na wszystkich czterech telefonach, trzeba jednorazowo podłączyć bezpłatny projekt Supabase. Instrukcja i plik SQL znajdują się w README_PL.md oraz supabase-setup.sql.</p><div class="cloud-note">Po konfiguracji wszyscy zalogują się na wspólne konto grupy. Nie wpisujcie tutaj żadnego klucza administracyjnego — aplikacja używa wyłącznie klucza publicznego (publishable/anon) chronionego przez RLS.</div>`;
+    return;
+  }
+  if(!cloudClient){
+    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Połączenie z chmurą</h3></div><span class="cloud-status offline">Niedostępne</span></div><p>Nie udało się załadować biblioteki synchronizacji. Sprawdź połączenie z internetem i odśwież aplikację.</p>`;
+    return;
+  }
+  if(cloudSession){
+    const user=cloudSession.user?.email||'konto grupy';
+    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Grupa jest połączona</h3></div><span class="cloud-status online">● Online</span></div><p>Zdjęcia, daty wizyt i komentarze synchronizują się pomiędzy urządzeniami. Zalogowano: <b>${escapeHtml(user)}</b>.</p><div class="cloud-account-row"><label>Podpis pod dodanymi zdjęciami<input id="cloudNickname" maxlength="32" value="${escapeHtml(groupNickname())}" placeholder="Np. Łukasz"></label><button class="small-action" id="cloudLogout">Wyloguj</button></div><p class="cloud-hint">Wszystkie osoby powinny używać tego samego konta grupy. Podpis zdjęcia jest ustawiany osobno na każdym telefonie.</p>`;
+    document.getElementById('cloudNickname')?.addEventListener('change',e=>localStorage.setItem('thai-group-nickname',e.target.value.trim().slice(0,32)||'Uczestnik'));
+    document.getElementById('cloudLogout')?.addEventListener('click',async()=>{await cloudClient.auth.signOut();showToast('Wylogowano z dziennika grupy.');});
+  }else{
+    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Zalogujcie się do grupy</h3></div><span class="cloud-status offline">● Offline</span></div><p>Wpiszcie dane wspólnego konta podróży. Po zalogowaniu odhaczone miejsca i zdjęcia będą widoczne także na pozostałych telefonach.</p><form id="cloudLoginForm" class="cloud-login-form"><label>E-mail grupy<input type="email" id="cloudEmail" autocomplete="username" required placeholder="tajlandia@example.com"></label><label>Hasło<input type="password" id="cloudPassword" autocomplete="current-password" required placeholder="Hasło konta grupy"></label><label>Wasz podpis na tym telefonie<input type="text" id="cloudNicknameLogin" maxlength="32" value="${escapeHtml(groupNickname())}" placeholder="Np. Łukasz"></label><button class="small-action primary" type="submit">Zaloguj i synchronizuj</button></form><p class="cloud-hint">Konto grupy tworzy się raz w panelu Supabase. Nie wysyłajcie hasła w wiadomości grupowej ani do ChatGPT.</p>`;
+    document.getElementById('cloudLoginForm')?.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const email=document.getElementById('cloudEmail').value.trim();
+      const password=document.getElementById('cloudPassword').value;
+      localStorage.setItem('thai-group-nickname',document.getElementById('cloudNicknameLogin').value.trim().slice(0,32)||'Uczestnik');
+      const submit=e.currentTarget.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Łączenie…';
+      const {error}=await cloudClient.auth.signInWithPassword({email,password});
+      submit.disabled=false;submit.textContent='Zaloguj i synchronizuj';
+      if(error)showToast('Nie udało się zalogować: '+error.message);
+    });
+  }
+}
+function photoGalleryMarkup(placeId,compact=false){
+  if(!visitablePlaceIds.has(placeId))return '';
+  const photos=cloudPhotosByPlace[placeId]||[];
+  const configured=cloudConfigured();
+  const loggedIn=!!(cloudClient&&cloudSession);
+  let body='';
+  if(!configured)body='<p class="photo-locked">Wspólna galeria będzie dostępna po jednorazowym podłączeniu chmury w zakładce „Praktycznie”.</p>';
+  else if(!loggedIn)body='<p class="photo-locked">Zalogujcie się do konta grupy w zakładce „Praktycznie”, aby dodawać i oglądać wspólne zdjęcia.</p>';
+  else body=`<div class="shared-photo-grid">${photos.map(photo=>`<a class="shared-photo" href="${escapeHtml(photo.url||'#')}" target="_blank" rel="noopener"><img src="${escapeHtml(photo.url||'')}" alt="${escapeHtml(photo.caption||'Zdjęcie '+placeById[placeId].name)}" loading="lazy"><span>${escapeHtml(photo.caption||photo.author_name||'Zdjęcie grupy')}</span></a>`).join('')}</div><div class="photo-upload-row"><input type="text" data-photo-caption="${escapeHtml(placeId)}" maxlength="100" placeholder="Krótki opis zdjęcia (opcjonalnie)"><label class="photo-upload-btn">＋ Dodaj zdjęcie<input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" capture="environment"></label></div>`;
+  return `<section class="photo-panel ${compact?'compact':''}"><div class="photo-panel-heading"><b>📷 Zdjęcia grupy</b><span>${photos.length} ${photos.length===1?'zdjęcie':'zdjęć'}</span></div>${body}</section>`;
+}
+function bindPhotoUploads(container=document){
+  container.querySelectorAll('[data-photo-upload]').forEach(input=>input.addEventListener('change',async()=>{
+    const file=input.files?.[0];if(!file)return;
+    const placeId=input.dataset.photoUpload;
+    const parent=input.closest('.photo-panel');
+    const caption=parent?.querySelector(`[data-photo-caption="${placeId}"]`)?.value?.trim()||'';
+    input.disabled=true;
+    try{await uploadGroupPhoto(placeId,file,caption);}
+    catch(err){showToast('Nie udało się dodać zdjęcia: '+(err?.message||err));}
+    finally{input.disabled=false;input.value='';}
+  }));
+}
+async function compressPhoto(file){
+  if(!file.type.startsWith('image/'))throw new Error('Wybierz plik graficzny.');
+  let bitmap;
+  try{bitmap=await createImageBitmap(file);}catch{throw new Error('Nie można odczytać tego zdjęcia. Spróbuj zapisać je jako JPG.');}
+  const max=1600,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+  const ctx=canvas.getContext('2d',{alpha:false});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));
+  if(!blob)throw new Error('Nie udało się przygotować zdjęcia.');
+  if(blob.size>5*1024*1024)throw new Error('Zdjęcie po kompresji przekracza 5 MB.');
+  return blob;
+}
+async function uploadGroupPhoto(placeId,file,caption=''){
+  if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
+  if(!visitablePlaceIds.has(placeId))throw new Error('Nieznana atrakcja.');
+  const blob=await compressPhoto(file);
+  const safePlace=placeId.replace(/[^a-z0-9_-]/gi,'-');
+  const path=`${CLOUD_TRIP_ID}/${safePlace}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+  const {error:uploadError}=await cloudClient.storage.from(CLOUD_BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+  if(uploadError)throw uploadError;
+  const {error:rowError}=await cloudClient.from('trip_photos').insert({trip_id:CLOUD_TRIP_ID,place_id:placeId,storage_path:path,caption:caption.slice(0,100),author_name:groupNickname()});
+  if(rowError){await cloudClient.storage.from(CLOUD_BUCKET).remove([path]);throw rowError;}
+  await loadCloudPhotos();
+  renderAllPlaceViews();
+  showToast('Zdjęcie udostępnione całej grupie.');
+}
+async function loadCloudPhotos(){
+  if(!cloudClient||!cloudSession){cloudPhotosByPlace={};return;}
+  const {data,error}=await cloudClient.from('trip_photos').select('id,place_id,storage_path,caption,author_name,created_at').eq('trip_id',CLOUD_TRIP_ID).order('created_at',{ascending:false});
+  if(error)throw error;
+  const result={};
+  for(const row of (data||[])){
+    const {data:signed,error:signedError}=await cloudClient.storage.from(CLOUD_BUCKET).createSignedUrl(row.storage_path,60*60*24*6);
+    if(signedError)continue;
+    (result[row.place_id]??=[]).push({...row,url:signed.signedUrl});
+  }
+  cloudPhotosByPlace=result;
+}
+function renderAllPlaceViews(){
+  if(document.getElementById('dayDetail'))renderDayDetail();
+  if(document.getElementById('placeList'))renderPlaces();
+  if(document.getElementById('visitChecklist'))renderVisitChecklist();
+}
+function readPendingSync(){try{return JSON.parse(localStorage.getItem(PENDING_SYNC_KEY)||'{}')||{};}catch{return {};}}
+function writePendingSync(value){localStorage.setItem(PENDING_SYNC_KEY,JSON.stringify(value));}
+async function syncVisitToCloud(placeId,visit){
+  if(!cloudClient||!cloudSession)return;
+  let result;
+  if(visit){
+    result=await cloudClient.from('trip_visits').upsert({trip_id:CLOUD_TRIP_ID,place_id:placeId,visited:true,visit_date:visit.date,comment:visit.comment||'',updated_by:cloudSession.user.id,updated_at:new Date().toISOString()},{onConflict:'trip_id,place_id'});
+  }else{
+    result=await cloudClient.from('trip_visits').delete().eq('trip_id',CLOUD_TRIP_ID).eq('place_id',placeId);
+  }
+  if(result?.error){const pending=readPendingSync();pending[placeId]=visit||null;writePendingSync(pending);showToast('Zapisano lokalnie. Synchronizacja nastąpi po powrocie internetu.');}
+  else{const pending=readPendingSync();delete pending[placeId];writePendingSync(pending);}
+}
+async function flushPendingVisitSync(){
+  if(!cloudClient||!cloudSession||!navigator.onLine)return;
+  const pending=readPendingSync();
+  for(const [placeId,visit] of Object.entries(pending)){
+    let result;
+    if(visit){result=await cloudClient.from('trip_visits').upsert({trip_id:CLOUD_TRIP_ID,place_id:placeId,visited:true,visit_date:visit.date||localDateIso(),comment:visit.comment||'',updated_by:cloudSession.user.id,updated_at:new Date().toISOString()},{onConflict:'trip_id,place_id'});}
+    else{result=await cloudClient.from('trip_visits').delete().eq('trip_id',CLOUD_TRIP_ID).eq('place_id',placeId);}
+    if(!result?.error){const now=readPendingSync();delete now[placeId];writePendingSync(now);}
+  }
+}
+async function loadCloudVisitsAndMerge(){
+  const local=readVisited();
+  const {data:remote,error}=await cloudClient.from('trip_visits').select('place_id,visited,visit_date,comment').eq('trip_id',CLOUD_TRIP_ID);
+  if(error)throw error;
+  const remoteIds=new Set((remote||[]).map(x=>x.place_id));
+  const migrate=Object.entries(local).filter(([id])=>visitablePlaceIds.has(id)&&!remoteIds.has(id)).map(([id,v])=>({trip_id:CLOUD_TRIP_ID,place_id:id,visited:true,visit_date:v.date||localDateIso(),comment:v.comment||'',updated_by:cloudSession.user.id,updated_at:new Date().toISOString()}));
+  if(migrate.length){const {error:migrateError}=await cloudClient.from('trip_visits').upsert(migrate,{onConflict:'trip_id,place_id'});if(migrateError)throw migrateError;}
+  const {data:merged,error:mergedError}=await cloudClient.from('trip_visits').select('place_id,visited,visit_date,comment').eq('trip_id',CLOUD_TRIP_ID);
+  if(mergedError)throw mergedError;
+  const next={};
+  (merged||[]).forEach(row=>{if(row.visited&&visitablePlaceIds.has(row.place_id))next[row.place_id]={date:row.visit_date||localDateIso(),comment:row.comment||''};});
+  localStorage.setItem(VISITED_STORAGE_KEY,JSON.stringify(next));
+}
+async function handleCloudSession(session){
+  cloudSession=session;
+  cloudPhotosByPlace={};
+  if(cloudChannel){await cloudClient.removeChannel(cloudChannel);cloudChannel=null;}
+  if(session){
+    try{
+      await flushPendingVisitSync();
+      await loadCloudVisitsAndMerge();
+      await loadCloudPhotos();
+      cloudChannel=cloudClient.channel('thailand-trip-live-sync')
+        .on('postgres_changes',{event:'*',schema:'public',table:'trip_visits',filter:`trip_id=eq.${CLOUD_TRIP_ID}`},async payload=>{
+          const row=payload.new||payload.old;
+          if(!row?.place_id)return;
+          const saved=readVisited();
+          if(payload.eventType==='DELETE'||row.visited===false)delete saved[row.place_id];
+          else saved[row.place_id]={date:row.visit_date||localDateIso(),comment:row.comment||''};
+          localStorage.setItem(VISITED_STORAGE_KEY,JSON.stringify(saved));
+          renderAllPlaceViews();
+        })
+        .on('postgres_changes',{event:'*',schema:'public',table:'trip_photos',filter:`trip_id=eq.${CLOUD_TRIP_ID}`},async()=>{
+          try{await loadCloudPhotos();renderAllPlaceViews();}catch(err){console.warn('Photo refresh failed',err);}
+        })
+        .subscribe();
+      cloudReady=true;
+      showToast('Wspólny dziennik podróży jest zsynchronizowany.');
+    }catch(err){showToast('Błąd synchronizacji: '+err.message);}
+  }else{
+    cloudReady=false;
+  }
+  renderCloudPanel();
+  renderAllPlaceViews();
+}
+async function initializeCloud(){
+  renderCloudPanel();
+  if(!cloudConfigured())return;
+  if(!window.supabase?.createClient){renderCloudPanel();return;}
+  const c=cloudConfig();
+  try{
+    cloudClient=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    const {data,error}=await cloudClient.auth.getSession();
+    if(error)throw error;
+    await handleCloudSession(data.session||null);
+    cloudClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>handleCloudSession(session),0);});
+  }catch(err){console.error(err);showToast('Nie udało się uruchomić chmury: '+err.message);renderCloudPanel();}
+}
 
 function renderChecklist(){
   const saved=JSON.parse(localStorage.getItem('thai-checks')||'[]');
@@ -286,6 +485,8 @@ function renderChecklist(){
   document.getElementById('checkBar').style.width=`${100*saved.length/checklist.length}%`;
 }
 renderDayStrip();renderDayDetail();renderPlaces();renderVisitChecklist();renderChecklist();
+initializeCloud();
+window.addEventListener('online',()=>flushPendingVisitSync().catch(err=>console.warn('Pending sync failed',err)));
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 const installBtn=document.getElementById('installBtn');
 const standaloneQuery=window.matchMedia('(display-mode: standalone)');

@@ -129,3 +129,34 @@
 .visit-editor.compact.is-visited{grid-template-columns:auto minmax(160px,1fr);max-width:620px}
 .visit-editor.compact.is-visited .visit-comment{grid-column:2}
 .event.visited-event:before{border-color:#268c7e;background:#e6f4f0}
+
+
+/* v3.3 – prywatny, wspólny dziennik zdjęć i postępu */
+.cloud-panel{margin:0 0 22px;padding:18px;background:linear-gradient(145deg,#fff,#f4f8fa);border:1px solid #dce5eb;border-radius:17px;box-shadow:0 7px 22px #102b4609}
+.cloud-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.cloud-panel-head h3{margin:2px 0 0;color:var(--navy);font-size:20px}
+.cloud-panel>p{font-size:12px;line-height:1.55;color:#63727b;margin:8px 0}
+.cloud-status{white-space:nowrap;padding:7px 10px;border-radius:20px;font-size:10px;font-weight:850}
+.cloud-status.online{background:#e5f4ed;color:#23795f}.cloud-status.offline{background:#f1f3f5;color:#687985}
+.cloud-note,.cloud-hint{padding:10px 12px;border-radius:10px;background:#eef4f7;color:#526976;font-size:11px;line-height:1.5}
+.cloud-login-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0}
+.cloud-login-form label,.cloud-account-row label{display:grid;gap:5px;font-size:10px;font-weight:800;color:#52636e}
+.cloud-login-form input,.cloud-account-row input,.photo-caption-input,.photo-upload-row input[type=text]{min-width:0;width:100%;border:1px solid #d6e0e5;border-radius:9px;padding:10px 11px;background:#fff;color:#203e51;font:inherit;font-size:12px}
+.cloud-login-form button{min-height:38px;justify-content:center}
+.cloud-account-row{display:flex;align-items:end;gap:12px;max-width:640px;margin:12px 0}
+.cloud-account-row label{flex:1}
+.photo-panel{margin-top:11px;padding:10px;background:#f7fafb;border:1px solid #e1e9ed;border-radius:11px}
+.photo-panel.compact{max-width:620px}
+.photo-panel-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#29495c;font-size:11px;margin-bottom:8px}
+.photo-panel-heading span{font-size:10px;color:#7a8a93;font-weight:750}
+.photo-locked{margin:0;color:#7a8990;font-size:10px;line-height:1.45}
+.shared-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px;margin:5px 0 9px}
+.shared-photo{display:block;position:relative;min-width:0;overflow:hidden;border-radius:8px;background:#e8eef1;text-decoration:none;color:#fff;aspect-ratio:1/1}
+.shared-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.shared-photo span{position:absolute;left:0;right:0;bottom:0;padding:16px 6px 5px;background:linear-gradient(transparent,#071a2bbd);font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo-upload-row{display:flex;align-items:center;gap:8px}
+.photo-upload-row input[type=text]{flex:1;min-width:0}
+.photo-upload-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 12px;border-radius:9px;background:#173c58;color:#fff;font-size:10px;font-weight:850;white-space:nowrap;cursor:pointer}
+.photo-upload-btn input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.photo-upload-btn:has(input:disabled){opacity:.55;pointer-events:none}
+@media(max-width:760px){.cloud-login-form{grid-template-columns:1fr}.cloud-panel{padding:14px}.cloud-account-row{align-items:stretch}.photo-upload-row{align-items:stretch;flex-direction:column}.photo-upload-btn{width:100%}.shared-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

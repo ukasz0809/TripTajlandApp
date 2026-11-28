@@ -1,7 +1,7 @@
-const CACHE_NAME = 'tajlandia-planner-v3-2';
+const CACHE_NAME = 'tajlandia-planner-v3-3';
 const APP_SHELL = [
   './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
-  './favicon.svg', './icon-192.png', './icon-512.png', './assets/neon-night-main.webp',
+  './favicon.svg', './icon-192.png', './icon-512.png', './cloud-config.js', './assets/neon-night-main.webp',
   './assets/bangkok-twilight.webp'
 ];
 
