@@ -1,0 +1,4 @@
+Tajlandia 2026 – PWA v3.1
+index.html jest w katalogu głównym pakietu.
+Nowy Service Worker cache: tajlandia-planner-v3-1
+Zaktualizowane pobieranie HTML/CSS/JS: network-first, cache fallback offline.

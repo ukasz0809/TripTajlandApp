@@ -1,37 +1,43 @@
-# Tajlandia 2026 – interaktywny planer podróży
+# Tajlandia 2026 – planer podróży (PWA v3.1)
 
-## Co zawiera
-- plan dzień po dniu: 29.11–12.12.2026;
-- osobne mapy Bangkoku, Phuket/Phi Phi oraz Pattayi/Koh Larn;
-- znaczniki z godziną i opisem oraz linie pokazujące kolejność przystanków;
-- nawigację do kolejnego miejsca przez Google Maps;
-- katalog atrakcji z cenami, godzinami, najlepszą porą, dojazdem i zapasem czasu;
-- notatki do dni i checklistę zapisywane lokalnie na urządzeniu;
-- główne zdjęcie aplikacji z załączonej fotografii, pokazane w pełnym kadrze;
-- wąski pasek z osadzonym odtwarzaczem YouTube pod nawigacją i nad informacjami o podróży;
-- przycisk instalacji widoczny tylko wtedy, gdy przeglądarka udostępnia instalację; po zainstalowaniu aplikacji znika.
-- podstawowe informacje o TDAC, Pekinie, parkingu i lotach.
+## Ważne: poprawny katalog publikacji
 
-## Ważne ograniczenie
-To aplikacja PWA (Progressive Web App), a nie natywny plik APK. Można ją zainstalować na Androidzie z przeglądarki Chrome po udostępnieniu jej pod adresem HTTPS. Nie jest wymagany Sklep Play. Mapa podkładowa OpenStreetMap i odtwarzacz YouTube wymagają internetu. Harmonogram, notatki i checklista działają lokalnie; po pierwszym załadowaniu aplikacja może otwierać się offline, ale bez kafelków mapy.
+W tym pakiecie plik `index.html` znajduje się bezpośrednio w katalogu głównym ZIP-a. Po rozpakowaniu należy opublikować **zawartość tego katalogu**, czyli tak, aby adres główny strony otwierał `index.html`.
 
-## Jak uruchomić na komputerze do podglądu
-W folderze z plikami uruchom prosty serwer HTTP, np.:
+Nie umieszczaj całego katalogu `Tajlandia_PWA_v3_1` jako podkatalogu wewnątrz starego katalogu strony. Nie może powstać ścieżka w rodzaju `/tajlandia_app/index.html`, jeśli dotychczasowa aplikacja działa pod samym adresem głównym.
 
-```bash
-python -m http.server 8080
-```
+## Szybki podgląd online przez Netlify Drop
 
-Następnie otwórz `http://localhost:8080`.
+1. Rozpakuj ZIP na komputerze.
+2. Otwórz https://app.netlify.com/drop.
+3. Przeciągnij na stronę rozpakowany katalog `Tajlandia_PWA_v3_1` (ten, w którym bezpośrednio widać `index.html`, `styles.css`, `app.js` i folder `assets`). Możesz też przeciągnąć plik ZIP.
+4. Netlify utworzy adres kończący się na `netlify.app`. Otwórz go na komputerze i telefonie, aby sprawdzić wygląd. To będzie osobny podgląd, nie zmieni automatycznie starego hostingu.
 
-## Jak zainstalować na Androidzie
-1. Umieść zawartość folderu na hostingu HTTPS (np. GitHub Pages, Netlify lub własny serwer). Nie wystarczy otworzyć pliku `index.html` bezpośrednio z pamięci telefonu, ponieważ instalacja PWA wymaga bezpiecznego kontekstu HTTPS.
-2. Otwórz adres aplikacji w Chrome na Androidzie.
-3. Wybierz menu ⋮ → „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”.
-4. Po instalacji planer pojawi się jako ikona na ekranie telefonu.
+## Aktualizacja istniejącej strony
 
-## Dane i prywatność
-Notatki oraz checklista są zapisywane w localStorage przeglądarki na tym urządzeniu. Zdjęcie główne jest dołączone do aplikacji. Muzyka jest odtwarzana z oficjalnego odtwarzacza YouTube i nie jest pobierana do aplikacji. Nie są wysyłane do serwera. Mapa korzysta z zewnętrznych kafelków OpenStreetMap, a przyciski nawigacji otwierają Google Maps.
+- Jeśli używasz Netlify: otwórz projekt → sekcję Deploys → przeciągnij rozpakowany katalog z plikami strony do strefy ręcznego wdrażania.
+- Jeśli używasz GitHub Pages: w repozytorium opublikowanej strony zastąp pliki i foldery w katalogu publikacji, tak aby `index.html` pozostał na najwyższym poziomie. Zapisz zmiany i poczekaj na zakończenie publikacji.
+- Jeśli używasz innego hostingu: wgraj zawartość katalogu do tego samego katalogu, z którego serwer dotychczas podawał `index.html`.
 
-## Uwaga dotycząca dokładności
-Czasy, ceny, godziny i rozkłady są danymi orientacyjnymi przeniesionymi z przygotowanego poradnika. Przed wyjazdem należy potwierdzić je u przewoźnika, atrakcji, hotelu i operatora wycieczki. Linie na mapie pokazują kolejność i przybliżone łączniki, nie dokładną trasę drogową ani żeglugową.
+## Gdy telefon nadal pokazuje starą wersję
+
+1. Otwórz adres aplikacji w Chrome.
+2. Wykonaj odświeżenie strony. Na Androidzie można też zamknąć aplikację całkowicie i otworzyć ją ponownie przy włączonym internecie.
+3. Jeżeli nadal widzisz starą wersję, usuń dane witryny dla tego adresu w Chrome (Ustawienia → Ustawienia witryn → Wszystkie witryny → wybierz adres → Wyczyść i zresetuj). Następnie otwórz adres ponownie.
+4. Jeżeli aplikacja była dodana do ekranu głównego, po wyczyszczeniu danych może być konieczne ponowne dodanie jej do ekranu głównego.
+
+Wersja 3.1 zmienia nazwę pamięci podręcznej Service Workera i odświeża pliki HTML/CSS/JS z sieci, zachowując kopię do pracy offline.
+
+## Co zawiera aplikacja
+
+- Plan dzień po dniu: 29.11–12.12.2026.
+- Osobne mapy Bangkoku, Phuket/Phi Phi oraz Pattayi/Koh Larn.
+- Katalog atrakcji, ceny, godziny, pora wizyty, dystans, transport i zapas czasu.
+- Notatki do dni i checklistę zapisywane lokalnie na urządzeniu.
+- Zdjęcie główne z załączonej fotografii.
+- Wąski pasek YouTube pod nawigacją i nad informacjami o podróży.
+- Ukrywanie przycisku instalacji w zainstalowanym trybie aplikacji.
+
+## Ograniczenia
+
+To PWA, nie natywny plik APK. Do instalacji wymaga adresu HTTPS. Podkład mapy i YouTube wymagają internetu. Linie mapowe pokazują kolejność i orientacyjne łączniki, nie dokładną nawigację uliczną ani żeglugową.
