@@ -7,10 +7,13 @@
 - nawigację do kolejnego miejsca przez Google Maps;
 - katalog atrakcji z cenami, godzinami, najlepszą porą, dojazdem i zapasem czasu;
 - notatki do dni i checklistę zapisywane lokalnie na urządzeniu;
+- główne zdjęcie aplikacji z załączonej fotografii;
+- sekcję „Muzyka” z osadzonym odtwarzaczem wskazanego utworu YouTube;
+- przycisk instalacji widoczny tylko wtedy, gdy przeglądarka udostępnia instalację; po zainstalowaniu aplikacji znika.
 - podstawowe informacje o TDAC, Pekinie, parkingu i lotach.
 
 ## Ważne ograniczenie
-To aplikacja PWA (Progressive Web App), a nie natywny plik APK. Można ją zainstalować na Androidzie z przeglądarki Chrome po udostępnieniu jej pod adresem HTTPS. Nie jest wymagany Sklep Play. Mapa podkładowa OpenStreetMap wymaga internetu. Harmonogram, notatki i checklista działają lokalnie; po pierwszym załadowaniu aplikacja może otwierać się offline, ale bez kafelków mapy.
+To aplikacja PWA (Progressive Web App), a nie natywny plik APK. Można ją zainstalować na Androidzie z przeglądarki Chrome po udostępnieniu jej pod adresem HTTPS. Nie jest wymagany Sklep Play. Mapa podkładowa OpenStreetMap i odtwarzacz YouTube wymagają internetu. Harmonogram, notatki i checklista działają lokalnie; po pierwszym załadowaniu aplikacja może otwierać się offline, ale bez kafelków mapy.
 
 ## Jak uruchomić na komputerze do podglądu
 W folderze z plikami uruchom prosty serwer HTTP, np.:
@@ -28,7 +31,7 @@ Następnie otwórz `http://localhost:8080`.
 4. Po instalacji planer pojawi się jako ikona na ekranie telefonu.
 
 ## Dane i prywatność
-Notatki oraz checklista są zapisywane w localStorage przeglądarki na tym urządzeniu. Nie są wysyłane do serwera. Mapa korzysta z zewnętrznych kafelków OpenStreetMap, a przyciski nawigacji otwierają Google Maps.
+Notatki oraz checklista są zapisywane w localStorage przeglądarki na tym urządzeniu. Zdjęcie główne jest dołączone do aplikacji. Muzyka jest odtwarzana z oficjalnego odtwarzacza YouTube i nie jest pobierana do aplikacji. Nie są wysyłane do serwera. Mapa korzysta z zewnętrznych kafelków OpenStreetMap, a przyciski nawigacji otwierają Google Maps.
 
 ## Uwaga dotycząca dokładności
 Czasy, ceny, godziny i rozkłady są danymi orientacyjnymi przeniesionymi z przygotowanego poradnika. Przed wyjazdem należy potwierdzić je u przewoźnika, atrakcji, hotelu i operatora wycieczki. Linie na mapie pokazują kolejność i przybliżone łączniki, nie dokładną trasę drogową ani żeglugową.

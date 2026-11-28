@@ -189,5 +189,29 @@ function renderChecklist(){
 }
 renderDayStrip();renderDayDetail();renderPlaces();renderChecklist();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;const btn=document.getElementById('installBtn');btn.hidden=false;});
-document.getElementById('installBtn').addEventListener('click',async()=>{if(!installPrompt){showToast('W Chrome wybierz menu ⋮ → Dodaj do ekranu głównego.');return;}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;document.getElementById('installBtn').hidden=true;});
+const installBtn=document.getElementById('installBtn');
+const standaloneQuery=window.matchMedia('(display-mode: standalone)');
+function isInstalledDisplay(){return standaloneQuery.matches||window.matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;}
+function hideInstallControl(){installBtn.hidden=true;installPrompt=null;document.body.classList.add('installed-app');}
+// Do not show the install action in the installed Android app (standalone display mode).
+if(isInstalledDisplay())hideInstallControl();
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  installPrompt=e;
+  installBtn.hidden=isInstalledDisplay();
+});
+window.addEventListener('appinstalled',()=>{
+  hideInstallControl();
+  showToast('Aplikacja została zainstalowana.');
+});
+standaloneQuery.addEventListener?.('change',()=>{if(isInstalledDisplay())hideInstallControl();});
+installBtn.addEventListener('click',async()=>{
+  if(isInstalledDisplay()){hideInstallControl();return;}
+  if(!installPrompt){showToast('W Chrome wybierz menu ⋮ → Zainstaluj aplikację lub Dodaj do ekranu głównego.');return;}
+  const promptEvent=installPrompt;
+  installPrompt=null;
+  await promptEvent.prompt();
+  const choice=await promptEvent.userChoice;
+  if(choice.outcome==='accepted')hideInstallControl();
+  else installBtn.hidden=true;
+});
