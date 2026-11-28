@@ -337,46 +337,135 @@ function photoGalleryMarkup(placeId,compact=false){
   let body='';
   if(!configured)body='<p class="photo-locked">Wspólna galeria będzie dostępna po jednorazowym podłączeniu chmury w zakładce „Praktycznie”.</p>';
   else if(!loggedIn)body='<p class="photo-locked">Zalogujcie się do konta grupy w zakładce „Praktycznie”, aby dodawać i oglądać wspólne zdjęcia.</p>';
-  else body=`<div class="shared-photo-grid">${photos.map(photo=>`<a class="shared-photo" href="${escapeHtml(photo.url||'#')}" target="_blank" rel="noopener"><img src="${escapeHtml(photo.url||'')}" alt="${escapeHtml(photo.caption||'Zdjęcie '+placeById[placeId].name)}" loading="lazy"><span>${escapeHtml(photo.caption||photo.author_name||'Zdjęcie grupy')}</span></a>`).join('')}</div><div class="photo-upload-row"><input type="text" data-photo-caption="${escapeHtml(placeId)}" maxlength="100" placeholder="Krótki opis zdjęcia (opcjonalnie)"><label class="photo-upload-btn">＋ Dodaj zdjęcie<input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" capture="environment"></label></div>`;
+  else body=`<div class="shared-photo-grid">${photos.map(photo=>`<a class="shared-photo" href="${escapeHtml(photo.url||'#')}" target="_blank" rel="noopener"><img src="${escapeHtml(photo.url||'')}" alt="${escapeHtml(photo.caption||'Zdjęcie '+placeById[placeId].name)}" loading="lazy"><span>${escapeHtml(photo.caption||photo.author_name||'Zdjęcie grupy')}</span></a>`).join('')}</div><div class="photo-upload-row"><input type="text" data-photo-caption="${escapeHtml(placeId)}" maxlength="100" placeholder="Krótki opis zdjęć (opcjonalnie)"><div class="photo-upload-buttons"><label class="photo-upload-btn" data-upload-label="gallery"><span>🖼️ Z galerii</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" multiple></label><label class="photo-upload-btn secondary" data-upload-label="camera"><span>📷 Aparat</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" capture="environment"></label></div></div><div class="photo-preview-grid" data-photo-preview="${escapeHtml(placeId)}" hidden></div>`;
   return `<section class="photo-panel ${compact?'compact':''}"><div class="photo-panel-heading"><b>📷 Zdjęcia grupy</b><span>${photos.length} ${photos.length===1?'zdjęcie':'zdjęć'}</span></div>${body}</section>`;
+}
+function renderPhotoPreview(previewEl,files){
+  if(!previewEl)return ()=>{};
+  const urls=[];
+  previewEl.innerHTML='';
+  files.forEach(file=>{
+    const url=URL.createObjectURL(file);
+    urls.push(url);
+    const wrap=document.createElement('div');
+    wrap.className='photo-preview-item';
+    const img=document.createElement('img');
+    img.src=url;
+    img.alt=file.name||'Podgląd zdjęcia';
+    const badge=document.createElement('span');
+    badge.className='photo-preview-status';
+    badge.textContent='⏳';
+    wrap.append(img,badge);
+    previewEl.appendChild(wrap);
+  });
+  previewEl.hidden=files.length===0;
+  return ()=>{
+    urls.forEach(url=>URL.revokeObjectURL(url));
+    previewEl.innerHTML='';
+    previewEl.hidden=true;
+  };
 }
 function bindPhotoUploads(container=document){
   container.querySelectorAll('[data-photo-upload]').forEach(input=>input.addEventListener('change',async()=>{
-    const file=input.files?.[0];if(!file)return;
+    const files=Array.from(input.files||[]);
+    if(!files.length)return;
     const placeId=input.dataset.photoUpload;
     const parent=input.closest('.photo-panel');
-    const caption=parent?.querySelector(`[data-photo-caption="${placeId}"]`)?.value?.trim()||'';
-    input.disabled=true;
-    try{await uploadGroupPhoto(placeId,file,caption);}
-    catch(err){showToast('Nie udało się dodać zdjęcia: '+(err?.message||err));}
-    finally{input.disabled=false;input.value='';}
+    const captionInput=parent?.querySelector(`[data-photo-caption="${placeId}"]`);
+    const caption=captionInput?.value?.trim()||'';
+    const previewEl=parent?.querySelector(`[data-photo-preview="${placeId}"]`);
+    const allInputs=parent?Array.from(parent.querySelectorAll('[data-photo-upload]')):[input];
+    const galleryTextEl=parent?.querySelector('[data-upload-label="gallery"] span');
+    const defaultLabelText=galleryTextEl?galleryTextEl.textContent:'🖼️ Z galerii';
+
+    allInputs.forEach(el=>el.disabled=true);
+    const cleanupPreview=renderPhotoPreview(previewEl,files);
+
+    try{
+      await uploadGroupPhotos(placeId,files,caption,(done,total)=>{
+        if(galleryTextEl)galleryTextEl.textContent=`⏳ ${done}/${total}…`;
+        const badges=previewEl?.querySelectorAll('.photo-preview-status');
+        if(badges&&badges[done-1])badges[done-1].textContent='✓';
+      });
+      if(captionInput)captionInput.value='';
+    }catch(err){
+      showToast('Nie udało się dodać zdjęcia: '+(err?.message||err));
+    }finally{
+      cleanupPreview();
+      if(galleryTextEl)galleryTextEl.textContent=defaultLabelText;
+      allInputs.forEach(el=>{el.disabled=false;el.value='';});
+    }
   }));
 }
+async function decodeImageSource(file){
+  try{
+    return await createImageBitmap(file);
+  }catch{
+    const url=URL.createObjectURL(file);
+    try{
+      const img=await new Promise((resolve,reject)=>{
+        const el=new Image();
+        el.onload=()=>resolve(el);
+        el.onerror=()=>reject(new Error('Nie można odczytać tego zdjęcia. Spróbuj zapisać je jako JPG.'));
+        el.src=url;
+      });
+      return img;
+    }finally{
+      URL.revokeObjectURL(url);
+    }
+  }
+}
 async function compressPhoto(file){
-  if(!file.type.startsWith('image/'))throw new Error('Wybierz plik graficzny.');
-  let bitmap;
-  try{bitmap=await createImageBitmap(file);}catch{throw new Error('Nie można odczytać tego zdjęcia. Spróbuj zapisać je jako JPG.');}
-  const max=1600,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
-  const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
-  const ctx=canvas.getContext('2d',{alpha:false});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+  const isImage=file.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name||'');
+  if(!isImage)throw new Error('Wybierz plik graficzny.');
+  const source=await decodeImageSource(file);
+  const srcWidth=source.width||source.naturalWidth;
+  const srcHeight=source.height||source.naturalHeight;
+  const max=1600,scale=Math.min(1,max/Math.max(srcWidth,srcHeight));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(srcWidth*scale);
+  canvas.height=Math.round(srcHeight*scale);
+  const ctx=canvas.getContext('2d',{alpha:false});
+  ctx.drawImage(source,0,0,canvas.width,canvas.height);
+  source.close?.();
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));
   if(!blob)throw new Error('Nie udało się przygotować zdjęcia.');
   if(blob.size>5*1024*1024)throw new Error('Zdjęcie po kompresji przekracza 5 MB.');
   return blob;
 }
-async function uploadGroupPhoto(placeId,file,caption=''){
-  if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
-  if(!visitablePlaceIds.has(placeId))throw new Error('Nieznana atrakcja.');
+async function uploadSingleGroupPhoto(placeId,file,caption=''){
   const blob=await compressPhoto(file);
   const safePlace=placeId.replace(/[^a-z0-9_-]/gi,'-');
   const path=`${CLOUD_TRIP_ID}/${safePlace}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
   const {error:uploadError}=await cloudClient.storage.from(CLOUD_BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
   if(uploadError)throw uploadError;
   const {error:rowError}=await cloudClient.from('trip_photos').insert({trip_id:CLOUD_TRIP_ID,place_id:placeId,storage_path:path,caption:caption.slice(0,100),author_name:groupNickname()});
-  if(rowError){await cloudClient.storage.from(CLOUD_BUCKET).remove([path]);throw rowError;}
-  await loadCloudPhotos();
-  renderAllPlaceViews();
-  showToast('Zdjęcie udostępnione całej grupie.');
+  if(rowError){
+    await cloudClient.storage.from(CLOUD_BUCKET).remove([path]);
+    throw rowError;
+  }
+}
+async function uploadGroupPhotos(placeId,files,caption='',onProgress){
+  if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
+  if(!visitablePlaceIds.has(placeId))throw new Error('Nieznana atrakcja.');
+  let uploaded=0;
+  let lastError=null;
+  for(const file of files){
+    try{
+      await uploadSingleGroupPhoto(placeId,file,caption);
+      uploaded++;
+      onProgress?.(uploaded,files.length);
+    }catch(err){
+      lastError=err;
+    }
+  }
+  if(uploaded>0){
+    await loadCloudPhotos();
+    renderAllPlaceViews();
+  }
+  if(lastError&&uploaded===0)throw lastError;
+  if(lastError)showToast(`Dodano ${uploaded} z ${files.length} zdjęć (część plików odrzucono).`);
+  else showToast(uploaded===1?'Zdjęcie udostępnione całej grupie.':`Udostępniono ${uploaded} zdjęcia całej grupie.`);
 }
 async function loadCloudPhotos(){
   if(!cloudClient||!cloudSession){cloudPhotosByPlace={};return;}

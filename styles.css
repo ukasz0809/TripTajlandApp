@@ -160,3 +160,11 @@
 .photo-upload-btn input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .photo-upload-btn:has(input:disabled){opacity:.55;pointer-events:none}
 @media(max-width:760px){.cloud-login-form{grid-template-columns:1fr}.cloud-panel{padding:14px}.cloud-account-row{align-items:stretch}.photo-upload-row{align-items:stretch;flex-direction:column}.photo-upload-btn{width:100%}.shared-photo-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Przyciski wyboru z galerii / aparatu oraz podgląd miniatur przed wysłaniem */
+.photo-upload-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.photo-upload-btn.secondary{background:rgba(16,43,70,.08);color:#102b46;border:1px solid rgba(16,43,70,.18)}
+.photo-preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:10px}
+.photo-preview-item{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;border:1px solid rgba(16,43,70,.15)}
+.photo-preview-item img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-preview-status{position:absolute;right:4px;bottom:4px;background:rgba(16,43,70,.82);color:#fff;font-size:11px;line-height:1;padding:3px 5px;border-radius:6px}
+@media(max-width:760px){.photo-upload-buttons{width:100%}.photo-upload-buttons .photo-upload-btn{flex:1;width:auto}}

@@ -1,2 +1,2 @@
-Tajlandia PWA v3.3
-Wspólny dziennik grupy: synchronizacja odwiedzin i zdjęć przez Supabase.
+Tajlandia PWA v3.4
+Wspólny dziennik grupy: dodawanie zdjęć z galerii (wiele naraz) i aparatu, podgląd miniatur oraz synchronizacja przez Supabase.
