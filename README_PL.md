@@ -7,8 +7,8 @@
 - nawigację do kolejnego miejsca przez Google Maps;
 - katalog atrakcji z cenami, godzinami, najlepszą porą, dojazdem i zapasem czasu;
 - notatki do dni i checklistę zapisywane lokalnie na urządzeniu;
-- główne zdjęcie aplikacji z załączonej fotografii;
-- sekcję „Muzyka” z osadzonym odtwarzaczem wskazanego utworu YouTube;
+- główne zdjęcie aplikacji z załączonej fotografii, pokazane w pełnym kadrze;
+- wąski pasek z osadzonym odtwarzaczem YouTube pod nawigacją i nad informacjami o podróży;
 - przycisk instalacji widoczny tylko wtedy, gdy przeglądarka udostępnia instalację; po zainstalowaniu aplikacji znika.
 - podstawowe informacje o TDAC, Pekinie, parkingu i lotach.
 

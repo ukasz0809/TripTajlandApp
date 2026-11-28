@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <title>Tajlandia 2026 – planer podróży</title>
+  <title>Tajlandia – będzie się działo!</title>
 </head>
 <body>
   <header class="topbar">
@@ -20,15 +20,41 @@
   </header>
   <main>
     <section id="home" class="hero">
-      <img class="hero-image" src="assets/neon-night-main.webp" alt="Zdjęcie grupy na neonowej ulicy w Bangkoku">
-      <div class="hero-shade"></div>
       <div class="hero-content">
         <p class="eyebrow">29 LISTOPADA – 12 GRUDNIA 2026 · 4 OSOBY</p>
-        <h1>Tajlandia,<br><em>zobaczmy więcej.</em></h1>
+        <h1>Tajlandia – <em>będzie się działo!</em></h1>
         <p class="hero-sub">Bangkok · Phuket · Pattaya</p>
-        <div class="hero-pills"><span>✈ 3 regiony</span><span>◷ 14 dni</span><span>⌖ plan dzień po dniu</span></div>
+      </div>
+      <div class="hero-photo">
+        <div class="hero-photo-backdrop" aria-hidden="true"></div>
+        <img class="hero-image" src="assets/neon-night-main.webp" alt="Cztery osoby na neonowej ulicy w Bangkoku" fetchpriority="high">
       </div>
     </section>
+
+    <nav class="main-nav" aria-label="Nawigacja aplikacji">
+      <button class="nav-btn active" data-tab="days">☷ <span>Plan dni</span></button>
+      <button class="nav-btn" data-tab="map">⌖ <span>Mapa</span></button>
+      <button class="nav-btn" data-tab="places">☆ <span>Miejsca</span></button>
+      <button class="nav-btn" data-tab="practical">✓ <span>Praktycznie</span></button>
+    </nav>
+
+    <div class="music-strip-wrap">
+      <div class="music-strip">
+        <div class="music-strip-copy">
+          <span class="music-strip-icon" aria-hidden="true">♫</span>
+          <span class="music-strip-label"><b>Muzyka na drogę</b><small>Wasz utwór</small></span>
+        </div>
+        <div class="youtube-mini">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/lSQ37b9SDxE?rel=0"
+            title="Utwór YouTube – muzyka na podróż do Tajlandii"
+            loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen></iframe>
+        </div>
+      </div>
+    </div>
 
     <section class="trip-facts content-wrap">
       <div><small>PRZYLOT DO BANGKOKU</small><b>01.12 · 12:10</b></div>
@@ -36,14 +62,6 @@
       <div><small>POWRÓT</small><b>12.12 · 01:30</b></div>
       <div><small>UCZESTNICY</small><b>4 osoby</b></div>
     </section>
-
-    <nav class="main-nav" aria-label="Nawigacja aplikacji">
-      <button class="nav-btn active" data-tab="days">☷ <span>Plan dni</span></button>
-      <button class="nav-btn" data-tab="map">⌖ <span>Mapa</span></button>
-      <button class="nav-btn" data-tab="places">☆ <span>Miejsca</span></button>
-      <button class="nav-btn" data-tab="music">♫ <span>Muzyka</span></button>
-      <button class="nav-btn" data-tab="practical">✓ <span>Praktycznie</span></button>
-    </nav>
 
     <section id="tab-days" class="tab-panel active content-wrap">
       <div class="section-heading"><div><p class="eyebrow dark">WASZA PODRÓŻ</p><h2>Plan dzień po dniu</h2></div><div class="people-chip">4 podróżnych</div></div>
@@ -66,34 +84,6 @@
       <div class="section-heading"><div><p class="eyebrow dark">ATRAKCJE I PUNKTY</p><h2>Twoja lista miejsc</h2></div></div>
       <div class="filter-row"><input id="placeSearch" type="search" placeholder="Szukaj atrakcji, plaży, klubu…" aria-label="Szukaj miejsc"><select id="placeRegion"><option value="all">Wszystkie regiony</option><option value="bangkok">Bangkok</option><option value="phuket">Phuket</option><option value="pattaya">Pattaya</option></select></div>
       <div id="placeList" class="place-list"></div>
-    </section>
-
-    <section id="tab-music" class="tab-panel content-wrap">
-      <div class="section-heading"><div><p class="eyebrow dark">ŚCIEŻKA DŹWIĘKOWA WYJAZDU</p><h2>Muzyka na drogę</h2></div><div class="people-chip">Tajlandia 2026</div></div>
-      <article class="music-card">
-        <div class="music-card-copy">
-          <span class="music-icon" aria-hidden="true">♫</span>
-          <div>
-            <p class="eyebrow dark">WASZ UTWÓR</p>
-            <h3>Piosenka na podróż</h3>
-            <p>Odtwórz załączony utwór z YouTube podczas przygotowań, przejazdów lub wieczornego odpoczynku. Odtwarzanie rozpoczyna się dopiero po naciśnięciu przycisku w odtwarzaczu.</p>
-          </div>
-        </div>
-        <div class="youtube-frame">
-          <iframe
-            src="https://www.youtube-nocookie.com/embed/lSQ37b9SDxE?rel=0"
-            title="Utwór YouTube – muzyka na podróż do Tajlandii"
-            loading="lazy"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowfullscreen></iframe>
-        </div>
-        <div class="music-actions">
-          <span>Wymagane połączenie z internetem · odtwarzacz YouTube</span>
-          <a class="small-action primary" href="https://www.youtube.com/watch?v=lSQ37b9SDxE" target="_blank" rel="noopener noreferrer">Otwórz w YouTube ↗</a>
-        </div>
-      </article>
-      <div class="notice"><b>Wskazówka:</b> YouTube może wyświetlać reklamy i wymaga internetu. Aplikacja nie pobiera ani nie przechowuje pliku muzycznego; odtwarzanie odbywa się w oficjalnym odtwarzaczu YouTube.</div>
     </section>
 
     <section id="tab-practical" class="tab-panel content-wrap">

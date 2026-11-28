@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tajlandia-planner-v2';
+const CACHE_NAME = 'tajlandia-planner-v3';
 const APP_SHELL = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './favicon.svg', './icon-192.png', './icon-512.png', './assets/neon-night-main.webp'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))); self.clients.claim(); });
