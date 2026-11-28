@@ -71,6 +71,11 @@ const checklist = [
 const regionLabels = {bangkok:'Bangkok',phuket:'Phuket i Phi Phi',pattaya:'Pattaya i Koh Larn'};
 const regionDays = {bangkok:['2026-12-01','2026-12-02','2026-12-06','2026-12-07','2026-12-10','2026-12-11'],phuket:['2026-12-03','2026-12-04','2026-12-05'],pattaya:['2026-12-08','2026-12-09','2026-12-10']};
 const placeById = Object.fromEntries(places.map(p=>[p.id,p]));
+// Miejsca techniczne (hotel, lotniska i same punkty przesiadkowe) nie są liczone jako atrakcje do odwiedzenia.
+const visitablePlaceIds = new Set(places
+  .filter(p=>!['hotel-bkk','tha-tien','bkk-airport','phuket-airport','ekkamai','bali-hai'].includes(p.id))
+  .map(p=>p.id));
+const VISITED_STORAGE_KEY = 'thai-visited-v1';
 let selectedDay = '2026-12-01';
 let map = null;
 let mapLayers = [];
@@ -82,6 +87,57 @@ function moneyGroup(place){
   return `${place.cost.toLocaleString('pl-PL')} THB / ${four.toLocaleString('pl-PL')} THB`;
 }
 function showToast(message){const t=document.getElementById('toast');t.textContent=message;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2300)}
+function readVisited(){
+  try { const value=JSON.parse(localStorage.getItem(VISITED_STORAGE_KEY)||'{}'); return value&&typeof value==='object'&&!Array.isArray(value)?value:{}; }
+  catch { return {}; }
+}
+function localDateIso(){
+  const d=new Date();
+  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function formatVisitDate(iso){
+  if(!iso)return '';
+  const [y,m,d]=String(iso).split('-');
+  return y&&m&&d?`${d}.${m}.${y}`:String(iso);
+}
+function getVisit(placeId){return readVisited()[placeId]||null;}
+function getPlaceSchedule(placeId){
+  const rows=[];
+  days.forEach(day=>day.events.forEach(event=>{
+    if(event.placeId===placeId)rows.push({date:day.date,time:event.time,title:day.title});
+  }));
+  return rows;
+}
+function visitEditorMarkup(placeId, compact=false){
+  if(!visitablePlaceIds.has(placeId))return '';
+  const visit=getVisit(placeId);
+  return `<div class="visit-editor ${visit?'is-visited':''} ${compact?'compact':''}">
+    <label class="visit-toggle"><input type="checkbox" data-visit-toggle="${escapeHtml(placeId)}" ${visit?'checked':''}><span class="visit-checkmark" aria-hidden="true">${visit?'✓':''}</span><span>${visit?'Odwiedzone':'Odhacz po wizycie'}</span></label>
+    ${visit&&!compact?`<span class="visit-date">✓ ${formatVisitDate(visit.date)}</span>`:''}${visit?`<textarea class="visit-comment" data-visit-comment="${escapeHtml(placeId)}" maxlength="180" rows="2" placeholder="Krótki komentarz po wizycie…">${escapeHtml(visit.comment||'')}</textarea>`:''}
+  </div>`;
+}
+function saveVisitComment(placeId,comment){
+  const saved=readVisited();
+  if(!saved[placeId])return;
+  saved[placeId].comment=comment.slice(0,180);
+  localStorage.setItem(VISITED_STORAGE_KEY,JSON.stringify(saved));
+}
+function setVisited(placeId,checked){
+  if(!visitablePlaceIds.has(placeId))return;
+  const saved=readVisited();
+  if(checked)saved[placeId]={date:localDateIso(),comment:saved[placeId]?.comment||''};
+  else delete saved[placeId];
+  localStorage.setItem(VISITED_STORAGE_KEY,JSON.stringify(saved));
+  renderDayDetail();
+  renderPlaces();
+  renderVisitChecklist();
+  showToast(checked?'Dodano miejsce do odwiedzonych.':'Przywrócono miejsce do odwiedzenia.');
+}
+function bindVisitEditors(container=document){
+  container.querySelectorAll('[data-visit-toggle]').forEach(input=>input.addEventListener('change',()=>setVisited(input.dataset.visitToggle,input.checked)));
+  container.querySelectorAll('[data-visit-comment]').forEach(input=>input.addEventListener('input',()=>saveVisitComment(input.dataset.visitComment,input.value)));
+}
 function navigate(origin,destination,mode='driving'){
   const url=`https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${destination.lat},${destination.lng}&travelmode=${mode}`;
   window.open(url,'_blank','noopener');
@@ -101,16 +157,19 @@ function renderDayDetail(){
     const mode=e.nextMode||'driving';
     const directions=p&&next&&!['ferry','boat','flight'].includes(mode)?`<button class="small-action primary" data-mode="${mode}" data-from="${p.id}" data-to="${next.placeId}">↗ Nawiguj do kolejnego punktu</button>`:'';
     const mapBtn=p?`<button class="small-action" data-focus="${p.id}">⌖ Pokaż na mapie</button>`:'';
-    return `<article class="event"><div class="event-time">${e.time}</div><h4>${e.title}</h4><p>${e.desc||''}</p><div class="event-meta">${e.transport?`<span class="meta-chip">⇄ ${e.transport}</span>`:''}${p?`<span class="meta-chip">${p.category}</span>`:''}</div>${e.note?`<p style="margin-top:8px;color:#98703a;font-size:11px"><b>Wskazówka:</b> ${e.note}</p>`:''}<div class="event-actions">${mapBtn}${directions}</div></article>`;
+    const visited=p&&visitablePlaceIds.has(p.id)&&getVisit(p.id);
+    const visitControl=p?visitEditorMarkup(p.id,true):'';
+    return `<article class="event ${visited?'visited-event':''}"><div class="event-time">${e.time}</div><div class="event-heading-row"><h4 class="${visited?'visited-name':''}">${e.title}</h4>${visited?`<span class="visit-date">✓ ${formatVisitDate(visited.date)}</span>`:''}</div><p>${e.desc||''}</p><div class="event-meta">${e.transport?`<span class="meta-chip">⇄ ${e.transport}</span>`:''}${p?`<span class="meta-chip">${p.category}</span>`:''}</div>${e.note?`<p style="margin-top:8px;color:#98703a;font-size:11px"><b>Wskazówka:</b> ${e.note}</p>`:''}${visitControl}<div class="event-actions">${mapBtn}${directions}</div></article>`;
   }).join('');
   const noteKey='note-'+d.id;
   detail.innerHTML=`<div class="day-banner"><div><div class="day-region">${d.date}.2026 · ${d.dow} · ${d.region.toUpperCase()}</div><h3>${d.title}</h3><p>${d.summary}</p></div><div style="font-size:30px">${d.region==='Bangkok'?'🏙️':d.region==='Phuket'?'🏝️':d.region==='Pattaya'?'🌊':'✈️'}</div></div><div class="day-content"><div class="timeline">${events}</div><div class="day-note"><label for="dayNote">Wasze notatki do tego dnia (zapisywane na tym urządzeniu)</label><textarea id="dayNote" placeholder="Np. numer rezerwacji, godzina odbioru, adres hotelu…">${escapeHtml(localStorage.getItem(noteKey)||'')}</textarea></div></div>`;
   document.getElementById('dayNote').addEventListener('input',e=>localStorage.setItem(noteKey,e.target.value));
   detail.querySelectorAll('[data-focus]').forEach(btn=>btn.addEventListener('click',()=>{const p=placeById[btn.dataset.focus];switchTab('map');document.getElementById('regionSelect').value=p.region;document.getElementById('mapDaySelect').value=d.id;renderMap();setTimeout(()=>focusPlace(p.id),250);}));
   detail.querySelectorAll('[data-from]').forEach(btn=>btn.addEventListener('click',()=>{const a=placeById[btn.dataset.from],b=placeById[btn.dataset.to];navigate(a,b,btn.dataset.mode==='walking'?'walking':'driving');}));
+  bindVisitEditors(detail);
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function switchTab(tab){document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${tab}`));if(tab==='map'){setTimeout(()=>{if(map)map.invalidateSize();else initMap();renderMap();},130);}if(tab==='places')renderPlaces();}
+function switchTab(tab){document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${tab}`));if(tab==='map'){setTimeout(()=>{if(map)map.invalidateSize();else initMap();renderMap();},130);}if(tab==='places')renderPlaces();if(tab==='checklist')renderVisitChecklist();}
 document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 function iconForRegion(region){return region==='bangkok'?'#2876a7':region==='phuket'?'#2a9c92':'#c78342';}
 function initMap(){
@@ -174,12 +233,51 @@ document.getElementById('mapDaySelect').addEventListener('change',renderMap);
 function renderPlaces(){
   const q=document.getElementById('placeSearch').value.toLowerCase().trim();const r=document.getElementById('placeRegion').value;
   const filtered=places.filter(p=>(r==='all'||p.region===r)&&`${p.name} ${p.category} ${p.description}`.toLowerCase().includes(q));
-  document.getElementById('placeList').innerHTML=filtered.map(p=>`<article class="place-card"><div class="place-top"><h3>${p.name}</h3><span class="place-tag">${p.category}</span></div><p>${p.description}</p><div class="place-facts"><div><small>CENA · OS. / 4 OS.</small><b>${p.adult} / ${p.four}</b></div><div><small>GODZINY</small><b>${p.hours}</b></div><div><small>NAJLEPSZA PORA</small><b>${p.best}</b></div><div><small>OD BAZY</small><b>${p.distance}</b></div><div><small>TRANSPORT</small><b>${p.transport}</b></div><div><small>ZAPAS CZASU</small><b>${p.buffer}</b></div></div>${p.source?`<p style="font-size:10px;color:#98703a"><b>Do sprawdzenia:</b> ${p.source}</p>`:''}<div class="event-actions"><button class="small-action primary" data-map-place="${p.id}">⌖ Pokaż na mapie</button><button class="small-action" data-copy-place="${p.id}">⧉ Kopiuj nazwę</button></div></article>`).join('');
+  document.getElementById('placeList').innerHTML=filtered.map(p=>{
+    const visit=visitablePlaceIds.has(p.id)?getVisit(p.id):null;
+    return `<article class="place-card ${visit?'place-visited':''}"><div class="place-top"><h3 class="${visit?'visited-name':''}">${p.name}</h3><span class="place-tag">${p.category}</span></div><p>${p.description}</p><div class="place-facts"><div><small>CENA · OS. / 4 OS.</small><b>${p.adult} / ${p.four}</b></div><div><small>GODZINY</small><b>${p.hours}</b></div><div><small>NAJLEPSZA PORA</small><b>${p.best}</b></div><div><small>OD BAZY</small><b>${p.distance}</b></div><div><small>TRANSPORT</small><b>${p.transport}</b></div><div><small>ZAPAS CZASU</small><b>${p.buffer}</b></div></div>${p.source?`<p style="font-size:10px;color:#98703a"><b>Do sprawdzenia:</b> ${p.source}</p>`:''}${visitablePlaceIds.has(p.id)?visitEditorMarkup(p.id):''}<div class="event-actions"><button class="small-action primary" data-map-place="${p.id}">⌖ Pokaż na mapie</button><button class="small-action" data-copy-place="${p.id}">⧉ Kopiuj nazwę</button></div></article>`;
+  }).join('');
   document.querySelectorAll('[data-map-place]').forEach(btn=>btn.addEventListener('click',()=>{const p=placeById[btn.dataset.mapPlace];switchTab('map');document.getElementById('regionSelect').value=p.region;document.getElementById('mapDaySelect').value='all';renderMap();setTimeout(()=>focusPlace(p.id),200);}));
   document.querySelectorAll('[data-copy-place]').forEach(btn=>btn.addEventListener('click',()=>{navigator.clipboard?.writeText(placeById[btn.dataset.copyPlace].name).then(()=>showToast('Skopiowano nazwę miejsca')).catch(()=>showToast(placeById[btn.dataset.copyPlace].name));}));
+  bindVisitEditors(document.getElementById('placeList'));
 }
 document.getElementById('placeSearch').addEventListener('input',renderPlaces);
 document.getElementById('placeRegion').addEventListener('change',renderPlaces);
+function renderVisitChecklist(){
+  const q=(document.getElementById('visitSearch')?.value||'').toLowerCase().trim();
+  const region=document.getElementById('visitRegion')?.value||'all';
+  const status=document.getElementById('visitStatus')?.value||'all';
+  const saved=readVisited();
+  const all=places.filter(p=>visitablePlaceIds.has(p.id));
+  const done=all.filter(p=>saved[p.id]);
+  const filtered=all.filter(p=>{
+    const visited=!!saved[p.id];
+    const matchesRegion=region==='all'||p.region===region;
+    const matchesStatus=status==='all'||(status==='done'?visited:!visited);
+    const matchesSearch=`${p.name} ${p.category} ${p.description}`.toLowerCase().includes(q);
+    return matchesRegion&&matchesStatus&&matchesSearch;
+  });
+  const progress=all.length?Math.round(done.length/all.length*100):0;
+  document.getElementById('visitProgress').textContent=`${done.length}/${all.length}`;
+  document.getElementById('visitDoneCount').textContent=done.length;
+  document.getElementById('visitTodoCount').textContent=all.length-done.length;
+  document.getElementById('visitBar').style.width=`${progress}%`;
+  document.getElementById('visitPercent').textContent=`${progress}% atrakcji odwiedzonych`;
+  const regionOrder=['bangkok','phuket','pattaya'];
+  const groups=regionOrder.map(key=>({key,places:filtered.filter(p=>p.region===key)})).filter(g=>g.places.length);
+  document.getElementById('visitChecklist').innerHTML=groups.length?groups.map(group=>`<section class="visit-group"><div class="visit-group-heading"><h3>${regionLabels[group.key]}</h3><span>${group.places.filter(p=>saved[p.id]).length}/${group.places.length} na liście</span></div><div class="visit-group-list">${group.places.map(p=>{
+    const visit=saved[p.id];
+    const schedule=getPlaceSchedule(p.id);
+    const planText=schedule.length?`W planie: ${schedule.map(x=>`${x.date} · ${x.time}`).join(' / ')}`:'Opcjonalnie – poza głównym harmonogramem';
+    return `<article class="visit-card ${visit?'is-visited':''}"><div class="visit-card-main"><div class="visit-card-title"><h4 class="${visit?'visited-name':''}">${p.name}</h4><span class="place-tag">${p.category}</span></div><p class="visit-plan">${planText}</p><p class="visit-desc">${p.description}</p></div>${visitEditorMarkup(p.id)}</article>`;
+  }).join('')}</div></section>`).join(''):'<div class="empty-visits">Nie znaleziono miejsc dla wybranych filtrów.</div>';
+  bindVisitEditors(document.getElementById('visitChecklist'));
+}
+['visitSearch','visitRegion','visitStatus'].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener(id==='visitSearch'?'input':'change',renderVisitChecklist);
+});
+
 function renderChecklist(){
   const saved=JSON.parse(localStorage.getItem('thai-checks')||'[]');
   document.getElementById('checkList').innerHTML=checklist.map((item,i)=>`<label class="check-row ${saved.includes(i)?'done':''}"><input type="checkbox" data-check="${i}" ${saved.includes(i)?'checked':''}><span>${item}</span></label>`).join('');
@@ -187,7 +285,7 @@ function renderChecklist(){
   document.getElementById('checkProgress').textContent=`${saved.length}/${checklist.length}`;
   document.getElementById('checkBar').style.width=`${100*saved.length/checklist.length}%`;
 }
-renderDayStrip();renderDayDetail();renderPlaces();renderChecklist();
+renderDayStrip();renderDayDetail();renderPlaces();renderVisitChecklist();renderChecklist();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 const installBtn=document.getElementById('installBtn');
 const standaloneQuery=window.matchMedia('(display-mode: standalone)');

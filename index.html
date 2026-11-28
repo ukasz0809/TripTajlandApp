@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#102b46">
   <meta name="description" content="Interaktywny planer podróży po Tajlandii – Bangkok, Phuket i Pattaya, 29.11–12.12.2026.">
-  <link rel="manifest" href="manifest.webmanifest?v=3.1">
+  <link rel="manifest" href="manifest.webmanifest?v=3.2">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=3.1">
+  <link rel="stylesheet" href="styles.css?v=3.2">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <title>Tajlandia – będzie się działo!</title>
 </head>
@@ -35,6 +35,7 @@
       <button class="nav-btn active" data-tab="days">☷ <span>Plan dni</span></button>
       <button class="nav-btn" data-tab="map">⌖ <span>Mapa</span></button>
       <button class="nav-btn" data-tab="places">☆ <span>Miejsca</span></button>
+      <button class="nav-btn" data-tab="checklist">☑ <span>Checklista</span></button>
       <button class="nav-btn" data-tab="practical">✓ <span>Praktycznie</span></button>
     </nav>
 
@@ -86,6 +87,25 @@
       <div id="placeList" class="place-list"></div>
     </section>
 
+    <section id="tab-checklist" class="tab-panel content-wrap">
+      <div class="section-heading">
+        <div><p class="eyebrow dark">WASZE ODWIEDZONE MIEJSCA</p><h2>Checklista atrakcji</h2></div>
+        <div class="visit-total-chip"><strong id="visitProgress">0/0</strong><span>odwiedzone</span></div>
+      </div>
+      <p class="visit-intro">Zaznaczcie miejsce po wizycie. Aplikacja zapisze datę, przekreśli nazwę i pozwoli dodać krótki komentarz. Postęp jest wspólny dla widoków „Plan dni”, „Miejsca” i tej checklisty — zapisuje się na tym urządzeniu.</p>
+      <div class="visit-summary">
+        <div><strong id="visitDoneCount">0</strong><span>Odwiedzone</span></div>
+        <div><strong id="visitTodoCount">0</strong><span>Pozostało</span></div>
+        <div class="visit-progress-wrap"><div class="progress"><span id="visitBar"></span></div><small id="visitPercent">0% planu</small></div>
+      </div>
+      <div class="filter-row visit-filters">
+        <input id="visitSearch" type="search" placeholder="Szukaj atrakcji…" aria-label="Szukaj atrakcji na checkliście">
+        <select id="visitRegion" aria-label="Filtruj region"><option value="all">Wszystkie regiony</option><option value="bangkok">Bangkok</option><option value="phuket">Phuket i Phi Phi</option><option value="pattaya">Pattaya i Koh Larn</option></select>
+        <select id="visitStatus" aria-label="Filtruj status"><option value="all">Wszystkie statusy</option><option value="todo">Do odwiedzenia</option><option value="done">Odwiedzone</option></select>
+      </div>
+      <div id="visitChecklist" class="visit-checklist"></div>
+    </section>
+
     <section id="tab-practical" class="tab-panel content-wrap">
       <div class="section-heading"><div><p class="eyebrow dark">PRZED I W TRAKCIE WYJAZDU</p><h2>Informacje praktyczne</h2></div></div>
       <div class="practical-grid">
@@ -105,6 +125,6 @@
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js?v=3.1"></script>
+  <script src="app.js?v=3.2"></script>
 </body>
 </html>

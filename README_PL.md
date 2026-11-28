@@ -41,3 +41,13 @@ Wersja 3.1 zmienia nazwę pamięci podręcznej Service Workera i odświeża plik
 ## Ograniczenia
 
 To PWA, nie natywny plik APK. Do instalacji wymaga adresu HTTPS. Podkład mapy i YouTube wymagają internetu. Linie mapowe pokazują kolejność i orientacyjne łączniki, nie dokładną nawigację uliczną ani żeglugową.
+
+
+## Nowość w wersji 3.2 – checklista odwiedzonych miejsc
+
+- W nawigacji znajduje się zakładka „Checklista” z atrakcjami z Bangkoku, Phuket i Pattayi.
+- Odhaczenie miejsca w „Planie dni”, „Miejscach” albo „Checkliście” aktualizuje pozostałe widoki.
+- Po oznaczeniu zapisywana jest lokalna data zaznaczenia, nazwa miejsca zostaje przekreślona, a obok pojawia się data.
+- Przy odwiedzonym miejscu można wpisać krótki komentarz (do 180 znaków).
+- Dane są zapisywane lokalnie na urządzeniu w przeglądarce (localStorage); nie synchronizują się automatycznie pomiędzy telefonami.
+- Odznaczenie miejsca usuwa datę wizyty i status, aby można było skorygować pomyłkę.
