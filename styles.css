@@ -201,3 +201,11 @@ button.shared-photo:focus-visible{outline:3px solid #2876a7;outline-offset:2px}
 .lightbox-confirm span{font-size:12px;font-weight:750;color:#ffe2e2}
 .lightbox-confirm-btns{display:flex;gap:8px}
 @media(max-width:760px){.photo-lightbox{padding:8px}.lightbox-dialog{max-height:95vh}.lightbox-img{max-height:58vh}.lightbox-actions{display:grid;grid-template-columns:1fr 1fr}.lightbox-actions #lightboxRawLink{grid-column:1/-1}}
+/* Tryb gościa (tylko podgląd) oraz poprawka [hidden] dla przycisków podglądu */
+.lightbox-btn[hidden]{display:none!important}
+.cloud-status.guest{background:#e7f0fb;color:#1d5c8f;border:1px solid #c5dcf3}
+.visit-editor.is-guest{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 11px}
+.visit-editor.is-guest:not(.is-visited){background:#f8fafb;border-color:#e5ecef}
+.visit-guest-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:#227b70}
+.visit-guest-pending{font-size:11px;font-weight:700;color:#7b8a94}
+.visit-guest-comment{margin:0;width:100%;padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #dcebe5;color:#3b4e56;font-size:11px;line-height:1.45}

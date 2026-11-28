@@ -1,2 +1,2 @@
-Tajlandia PWA v3.5
-Wspólny dziennik grupy: dodawanie zdjęć z galerii (wiele naraz) i aparatu, podgląd pełnoekranowy z usuwaniem i zamianą zdjęć oraz synchronizacja przez Supabase.
+Tajlandia PWA v3.6
+Wspólny dziennik grupy + konta gościa (tylko podgląd na żywo dla rodziny i znajomych) oraz pełnoekranowy podgląd zdjęć z usuwaniem i zamianą.

@@ -5,5 +5,7 @@
 */
 window.TAJLANDIA_CLOUD = {
   supabaseUrl: 'https://jygmootxzntgrrhtiknx.supabase.co',
-  supabaseAnonKey: 'sb_publishable_o7CeaYVmcIAZrgpuGEjZFg_oyIfvTVY'
+  supabaseAnonKey: 'sb_publishable_o7CeaYVmcIAZrgpuGEjZFg_oyIfvTVY',
+  // Opcjonalnie: lista e-maili kont gościa (główna kontrola uprawnień działa po stronie bazy w supabase-setup.sql)
+  guestEmails: []
 };

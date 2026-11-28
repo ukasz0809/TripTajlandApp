@@ -88,3 +88,20 @@ Sama statyczna strona PWA i localStorage nie mogą udostępniać zdjęć pomięd
 - Użycie transferu i przechowywania ponad limity może wymagać płatnego planu. Sprawdź aktualne limity na https://supabase.com/pricing.
 - Konto jest współdzielone, więc aplikacja rozróżnia podpis zdjęcia zapisany lokalnie na danym telefonie, ale nie zapewnia indywidualnych kont ani indywidualnego dostępu dla każdego uczestnika.
 - Nie wysyłaj nikomu klucza `service_role`. Klucz publishable/anon może być użyty w aplikacji przeglądarkowej, bo dostęp kontrolują polityki RLS.
+
+
+## v3.6 – konta gościa (tylko podgląd dla rodziców, siostry i znajomych)
+
+### Jak to działa
+- Goście mogą zalogować się na swoje konto gościa w zakładce **Praktycznie** i na żywo oglądać odhaczone atrakcje, daty, komentarze oraz wszystkie zdjęcia grupy.
+- Interfejs automatycznie ukrywa u gościa przyciski edycji, dodawania, zamiany i usuwania zdjęć, a zabezpieczenia **RLS** w Supabase blokują zapis także po stronie bazy danych i Storage.
+
+### Jak dodać konto gościa
+1. Uruchom zaktualizowany skrypt `supabase-setup.sql` w **Supabase → SQL Editor** (bezpieczny dla dotychczasowych danych i zdjęć).
+2. W **Authentication → Users → Add user** utwórz konto dla rodziny (np. `rodzice@tajlandia2026.pl` i hasło; zaznacz **Auto Confirm User**). Jedno konto gościa może być używane jednocześnie przez rodziców i siostrę, albo możesz założyć im osobne adresy.
+3. W **SQL Editor** dodaj ten e-mail do listy gości:
+   ```sql
+   insert into public.trip_guest_emails (email, label)
+   values ('rodzice@tajlandia2026.pl', 'Rodzice i siostra')
+   on conflict (email) do update set label = excluded.label;
+   ```

@@ -84,6 +84,8 @@ let cloudSession = null;
 let cloudChannel = null;
 let cloudPhotosByPlace = {};
 let cloudReady = false;
+let cloudIsGuest = false;
+let cloudGuestLabel = '';
 let visitSyncTimers = {};
 let selectedDay = '2026-12-01';
 let map = null;
@@ -118,15 +120,26 @@ function getPlaceSchedule(placeId){
   }));
   return rows;
 }
+function isGuestMode(){return !!(cloudSession && cloudIsGuest);}
 function visitEditorMarkup(placeId, compact=false){
   if(!visitablePlaceIds.has(placeId))return '';
   const visit=getVisit(placeId);
+  if(isGuestMode()){
+    if(!visit){
+      return `<div class="visit-editor is-guest ${compact?'compact':''}"><span class="visit-guest-pending">⏳ Jeszcze nieodwiedzone</span></div>`;
+    }
+    return `<div class="visit-editor is-visited is-guest ${compact?'compact':''}">
+      <span class="visit-guest-badge">✓ Odwiedzone${!compact?` · ${formatVisitDate(visit.date)}`:''}</span>
+      ${visit.comment?`<p class="visit-guest-comment">${escapeHtml(visit.comment)}</p>`:''}
+    </div>`;
+  }
   return `<div class="visit-editor ${visit?'is-visited':''} ${compact?'compact':''}">
     <label class="visit-toggle"><input type="checkbox" data-visit-toggle="${escapeHtml(placeId)}" ${visit?'checked':''}><span class="visit-checkmark" aria-hidden="true">${visit?'✓':''}</span><span>${visit?'Odwiedzone':'Odhacz po wizycie'}</span></label>
     ${visit&&!compact?`<span class="visit-date">✓ ${formatVisitDate(visit.date)}</span>`:''}${visit?`<textarea class="visit-comment" data-visit-comment="${escapeHtml(placeId)}" maxlength="180" rows="2" placeholder="Krótki komentarz po wizycie…">${escapeHtml(visit.comment||'')}</textarea>`:''}
   </div>`;
 }
 function saveVisitComment(placeId,comment){
+  if(isGuestMode())return;
   const saved=readVisited();
   if(!saved[placeId])return;
   saved[placeId].comment=comment.slice(0,180);
@@ -138,6 +151,7 @@ function saveVisitComment(placeId,comment){
 }
 function setVisited(placeId,checked){
   if(!visitablePlaceIds.has(placeId))return;
+  if(isGuestMode()){showToast('Konto gościa działa w trybie tylko do odczytu.');return;}
   const saved=readVisited();
   if(checked)saved[placeId]={date:localDateIso(),comment:saved[placeId]?.comment||''};
   else delete saved[placeId];
@@ -176,7 +190,7 @@ function renderDayDetail(){
     return `<article class="event ${visited?'visited-event':''}"><div class="event-time">${e.time}</div><div class="event-heading-row"><h4 class="${visited?'visited-name':''}">${e.title}</h4>${visited?`<span class="visit-date">✓ ${formatVisitDate(visited.date)}</span>`:''}</div><p>${e.desc||''}</p><div class="event-meta">${e.transport?`<span class="meta-chip">⇄ ${e.transport}</span>`:''}${p?`<span class="meta-chip">${p.category}</span>`:''}</div>${e.note?`<p style="margin-top:8px;color:#98703a;font-size:11px"><b>Wskazówka:</b> ${e.note}</p>`:''}${visitControl}${p&&visitablePlaceIds.has(p.id)?photoGalleryMarkup(p.id,true):''}<div class="event-actions">${mapBtn}${directions}</div></article>`;
   }).join('');
   const noteKey='note-'+d.id;
-  detail.innerHTML=`<div class="day-banner"><div><div class="day-region">${d.date}.2026 · ${d.dow} · ${d.region.toUpperCase()}</div><h3>${d.title}</h3><p>${d.summary}</p></div><div style="font-size:30px">${d.region==='Bangkok'?'🏙️':d.region==='Phuket'?'🏝️':d.region==='Pattaya'?'🌊':'✈️'}</div></div><div class="day-content"><div class="timeline">${events}</div><div class="day-note"><label for="dayNote">Wasze notatki do tego dnia (zapisywane na tym urządzeniu)</label><textarea id="dayNote" placeholder="Np. numer rezerwacji, godzina odbioru, adres hotelu…">${escapeHtml(localStorage.getItem(noteKey)||'')}</textarea></div></div>`;
+  detail.innerHTML=`<div class="day-banner"><div><div class="day-region">${d.date}.2026 · ${d.dow} · ${d.region.toUpperCase()}</div><h3>${d.title}</h3><p>${d.summary}</p></div><div style="font-size:30px">${d.region==='Bangkok'?'🏙️':d.region==='Phuket'?'🏝️':d.region==='Pattaya'?'🌊':'✈️'}</div></div><div class="day-content"><div class="timeline">${events}</div><div class="day-note"><label for="dayNote">${isGuestMode()?'Twoje prywatne notatki na tym urządzeniu (lokalne, niewidoczne dla grupy)':'Wasze notatki do tego dnia (zapisywane na tym urządzeniu)'}</label><textarea id="dayNote" placeholder="Np. numer rezerwacji, godzina odbioru, adres hotelu…">${escapeHtml(localStorage.getItem(noteKey)||'')}</textarea></div></div>`;
   document.getElementById('dayNote').addEventListener('input',e=>localStorage.setItem(noteKey,e.target.value));
   detail.querySelectorAll('[data-focus]').forEach(btn=>btn.addEventListener('click',()=>{const p=placeById[btn.dataset.focus];switchTab('map');document.getElementById('regionSelect').value=p.region;document.getElementById('mapDaySelect').value=d.id;renderMap();setTimeout(()=>focusPlace(p.id),250);}));
   detail.querySelectorAll('[data-from]').forEach(btn=>btn.addEventListener('click',()=>{const a=placeById[btn.dataset.from],b=placeById[btn.dataset.to];navigate(a,b,btn.dataset.mode==='walking'?'walking':'driving');}));
@@ -279,6 +293,12 @@ function renderVisitChecklist(){
   document.getElementById('visitTodoCount').textContent=all.length-done.length;
   document.getElementById('visitBar').style.width=`${progress}%`;
   document.getElementById('visitPercent').textContent=`${progress}% atrakcji odwiedzonych`;
+  const introEl=document.querySelector('#tab-checklist .visit-intro');
+  if(introEl){
+    introEl.textContent=isGuestMode()
+      ?'Tryb gościa (tylko podgląd): śledzisz postęp wyprawy na żywo. Odwiedzone atrakcje, daty, komentarze oraz zdjęcia grupy aktualizują się automatycznie.'
+      :'Zaznaczcie miejsce po wizycie. Aplikacja zapisze datę, przekreśli nazwę i pozwoli dodać krótki komentarz. Postęp jest wspólny dla widoków „Plan dni”, „Miejsca” i tej checklisty.';
+  }
   const regionOrder=['bangkok','phuket','pattaya'];
   const groups=regionOrder.map(key=>({key,places:filtered.filter(p=>p.region===key)})).filter(g=>g.places.length);
   document.getElementById('visitChecklist').innerHTML=groups.length?groups.map(group=>`<section class="visit-group"><div class="visit-group-heading"><h3>${regionLabels[group.key]}</h3><span>${group.places.filter(p=>saved[p.id]).length}/${group.places.length} na liście</span></div><div class="visit-group-list">${group.places.map(p=>{
@@ -303,7 +323,7 @@ function renderCloudPanel(){
   const panel=document.getElementById('cloudPanel');
   if(!panel)return;
   if(!cloudConfigured()){
-    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Zdjęcia i postęp całej grupy</h3></div><span class="cloud-status offline">Niepołączono</span></div><p>Żeby zdjęcia i odhaczone atrakcje były widoczne na wszystkich czterech telefonach, trzeba jednorazowo podłączyć bezpłatny projekt Supabase. Instrukcja i plik SQL znajdują się w README_PL.md oraz supabase-setup.sql.</p><div class="cloud-note">Po konfiguracji wszyscy zalogują się na wspólne konto grupy. Nie wpisujcie tutaj żadnego klucza administracyjnego — aplikacja używa wyłącznie klucza publicznego (publishable/anon) chronionego przez RLS.</div>`;
+    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Zdjęcia i postęp całej grupy</h3></div><span class="cloud-status offline">Niepołączono</span></div><p>Żeby zdjęcia i odhaczone atrakcje były widoczne na wszystkich czterech telefonach (oraz dla gości), trzeba jednorazowo podłączyć bezpłatny projekt Supabase. Instrukcja i plik SQL znajdują się w README_PL.md oraz supabase-setup.sql.</p><div class="cloud-note">Po konfiguracji uczestnicy logują się na konto grupy, a rodzina lub znajomi na konto gościa (tylko podgląd).</div>`;
     return;
   }
   if(!cloudClient){
@@ -312,11 +332,17 @@ function renderCloudPanel(){
   }
   if(cloudSession){
     const user=cloudSession.user?.email||'konto grupy';
-    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Grupa jest połączona</h3></div><span class="cloud-status online">● Online</span></div><p>Zdjęcia, daty wizyt i komentarze synchronizują się pomiędzy urządzeniami. Zalogowano: <b>${escapeHtml(user)}</b>.</p><div class="cloud-account-row"><label>Podpis pod dodanymi zdjęciami<input id="cloudNickname" maxlength="32" value="${escapeHtml(groupNickname())}" placeholder="Np. Łukasz"></label><button class="small-action" id="cloudLogout">Wyloguj</button></div><p class="cloud-hint">Wszystkie osoby powinny używać tego samego konta grupy. Podpis zdjęcia jest ustawiany osobno na każdym telefonie.</p>`;
+    if(isGuestMode()){
+      const roleNote=cloudGuestLabel?` (${escapeHtml(cloudGuestLabel)})`:'';
+      panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">PODGLĄD PODRÓŻY NA ŻYWO</p><h3>Konto gościa${roleNote}</h3></div><span class="cloud-status guest">👁️ Tylko podgląd</span></div><p>Oglądasz wspólny dziennik wyprawy w trybie tylko do odczytu. Zalogowano: <b>${escapeHtml(user)}</b>. Odwiedzone miejsca, daty, komentarze oraz zdjęcia grupy aktualizują się automatycznie.</p><div class="cloud-account-row"><button class="small-action" id="cloudLogout">Wyloguj</button></div><p class="cloud-hint">Konto gościa pozwala przeglądać plan, postęp i wszystkie zdjęcia grupy bez możliwości ich edycji lub usuwania.</p>`;
+      document.getElementById('cloudLogout')?.addEventListener('click',async()=>{await cloudClient.auth.signOut();showToast('Wylogowano z podglądu podróży.');});
+      return;
+    }
+    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Grupa jest połączona</h3></div><span class="cloud-status online">● Online</span></div><p>Zdjęcia, daty wizyt i komentarze synchronizują się pomiędzy urządzeniami. Zalogowano: <b>${escapeHtml(user)}</b>.</p><div class="cloud-account-row"><label>Podpis pod dodanymi zdjęciami<input id="cloudNickname" maxlength="32" value="${escapeHtml(groupNickname())}" placeholder="Np. Łukasz"></label><button class="small-action" id="cloudLogout">Wyloguj</button></div><p class="cloud-hint">Uczestnicy wyprawy korzystają z konta grupy (pełna edycja). Rodzina i znajomi mogą otrzymać osobny login gościa (tylko podgląd).</p>`;
     document.getElementById('cloudNickname')?.addEventListener('change',e=>localStorage.setItem('thai-group-nickname',e.target.value.trim().slice(0,32)||'Uczestnik'));
     document.getElementById('cloudLogout')?.addEventListener('click',async()=>{await cloudClient.auth.signOut();showToast('Wylogowano z dziennika grupy.');});
   }else{
-    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Zalogujcie się do grupy</h3></div><span class="cloud-status offline">● Offline</span></div><p>Wpiszcie dane wspólnego konta podróży. Po zalogowaniu odhaczone miejsca i zdjęcia będą widoczne także na pozostałych telefonach.</p><form id="cloudLoginForm" class="cloud-login-form"><label>E-mail grupy<input type="email" id="cloudEmail" autocomplete="username" required placeholder="tajlandia@example.com"></label><label>Hasło<input type="password" id="cloudPassword" autocomplete="current-password" required placeholder="Hasło konta grupy"></label><label>Wasz podpis na tym telefonie<input type="text" id="cloudNicknameLogin" maxlength="32" value="${escapeHtml(groupNickname())}" placeholder="Np. Łukasz"></label><button class="small-action primary" type="submit">Zaloguj i synchronizuj</button></form><p class="cloud-hint">Konto grupy tworzy się raz w panelu Supabase. Nie wysyłajcie hasła w wiadomości grupowej ani do ChatGPT.</p>`;
+    panel.innerHTML=`<div class="cloud-panel-head"><div><p class="eyebrow dark">WSPÓLNY DZIENNIK PODRÓŻY</p><h3>Zaloguj się do dziennika</h3></div><span class="cloud-status offline">● Offline</span></div><p>Uczestnicy wyprawy logują się na konto grupy (pełna edycja). Rodzina lub znajomi mogą zalogować się na <b>konto gościa</b>, aby śledzić zdjęcia i postęp podróży na żywo (tylko podgląd).</p><form id="cloudLoginForm" class="cloud-login-form"><label>E-mail (grupy lub gościa)<input type="email" id="cloudEmail" autocomplete="username" required placeholder="tajlandia@example.com"></label><label>Hasło<input type="password" id="cloudPassword" autocomplete="current-password" required placeholder="Hasło konta"></label><label>Twój podpis (dla uczestników)<input type="text" id="cloudNicknameLogin" maxlength="32" value="${escapeHtml(groupNickname())}" placeholder="Np. Łukasz (gość może zostawić puste)"></label><button class="small-action primary" type="submit">Zaloguj</button></form><p class="cloud-hint">Konta zakłada się w panelu Supabase. Goście z tabeli <code>trip_guest_emails</code> automatycznie uruchamiają się w trybie tylko do odczytu.</p>`;
     document.getElementById('cloudLoginForm')?.addEventListener('submit',async e=>{
       e.preventDefault();
       const email=document.getElementById('cloudEmail').value.trim();
@@ -324,7 +350,7 @@ function renderCloudPanel(){
       localStorage.setItem('thai-group-nickname',document.getElementById('cloudNicknameLogin').value.trim().slice(0,32)||'Uczestnik');
       const submit=e.currentTarget.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Łączenie…';
       const {error}=await cloudClient.auth.signInWithPassword({email,password});
-      submit.disabled=false;submit.textContent='Zaloguj i synchronizuj';
+      submit.disabled=false;submit.textContent='Zaloguj';
       if(error)showToast('Nie udało się zalogować: '+error.message);
     });
   }
@@ -345,10 +371,12 @@ function photoGalleryMarkup(placeId,compact=false){
   const photos=cloudPhotosByPlace[placeId]||[];
   const configured=cloudConfigured();
   const loggedIn=!!(cloudClient&&cloudSession);
+  const thumbs=photos.map((photo,idx)=>`<button type="button" class="shared-photo" data-photo-open="${escapeHtml(placeId)}" data-photo-index="${idx}" aria-label="Otwórz zdjęcie ${idx+1} z ${photos.length}"><img src="${escapeHtml(photo.url||'')}" alt="${escapeHtml(photo.caption||'Zdjęcie '+placeById[placeId].name)}" loading="lazy"><span>${escapeHtml(photo.caption||photo.author_name||'Zdjęcie grupy')}</span></button>`).join('');
   let body='';
   if(!configured)body='<p class="photo-locked">Wspólna galeria będzie dostępna po jednorazowym podłączeniu chmury w zakładce „Praktycznie”.</p>';
-  else if(!loggedIn)body='<p class="photo-locked">Zalogujcie się do konta grupy w zakładce „Praktycznie”, aby dodawać i oglądać wspólne zdjęcia.</p>';
-  else body=`<div class="shared-photo-grid">${photos.map((photo,idx)=>`<button type="button" class="shared-photo" data-photo-open="${escapeHtml(placeId)}" data-photo-index="${idx}" aria-label="Otwórz zdjęcie ${idx+1} z ${photos.length}"><img src="${escapeHtml(photo.url||'')}" alt="${escapeHtml(photo.caption||'Zdjęcie '+placeById[placeId].name)}" loading="lazy"><span>${escapeHtml(photo.caption||photo.author_name||'Zdjęcie grupy')}</span></button>`).join('')}</div><div class="photo-upload-row"><input type="text" data-photo-caption="${escapeHtml(placeId)}" maxlength="100" placeholder="Krótki opis zdjęć (opcjonalnie)"><div class="photo-upload-buttons"><label class="photo-upload-btn" data-upload-label="gallery"><span>🖼️ Z galerii</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" multiple></label><label class="photo-upload-btn secondary" data-upload-label="camera"><span>📷 Aparat</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" capture="environment"></label></div></div><div class="photo-preview-grid" data-photo-preview="${escapeHtml(placeId)}" hidden></div>`;
+  else if(!loggedIn)body='<p class="photo-locked">Zalogujcie się w zakładce „Praktycznie”, aby oglądać wspólne zdjęcia.</p>';
+  else if(isGuestMode())body=photos.length?`<div class="shared-photo-grid">${thumbs}</div>`:'<p class="photo-locked">Brak dodanych zdjęć z tego miejsca.</p>';
+  else body=`<div class="shared-photo-grid">${thumbs}</div><div class="photo-upload-row"><input type="text" data-photo-caption="${escapeHtml(placeId)}" maxlength="100" placeholder="Krótki opis zdjęć (opcjonalnie)"><div class="photo-upload-buttons"><label class="photo-upload-btn" data-upload-label="gallery"><span>🖼️ Z galerii</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" multiple></label><label class="photo-upload-btn secondary" data-upload-label="camera"><span>📷 Aparat</span><input type="file" data-photo-upload="${escapeHtml(placeId)}" accept="image/*" capture="environment"></label></div></div><div class="photo-preview-grid" data-photo-preview="${escapeHtml(placeId)}" hidden></div>`;
   return `<section class="photo-panel ${compact?'compact':''}"><div class="photo-panel-heading"><b>📷 Zdjęcia grupy</b><span>${photos.length} ${photos.length===1?'zdjęcie':'zdjęć'}</span></div>${body}</section>`;
 }
 function renderPhotoPreview(previewEl,files){
@@ -582,7 +610,10 @@ function renderPhotoLightbox(busyText=''){
   prevBtn.disabled=lightboxState.busy;
   nextBtn.disabled=lightboxState.busy;
 
+  const guest=isGuestMode();
+  if(guest)lightboxState.confirmDelete=false;
   modal.querySelector('#lightboxRawLink').href=photo.url||'#';
+  const replaceLabel=modal.querySelector('#lightboxReplaceLabel');
   const replaceLabelSpan=modal.querySelector('#lightboxReplaceLabel span');
   const replaceInput=modal.querySelector('#lightboxReplaceInput');
   const deleteBtn=modal.querySelector('#lightboxDeleteBtn');
@@ -590,10 +621,12 @@ function renderPhotoLightbox(busyText=''){
   const cancelDeleteBtn=modal.querySelector('#lightboxCancelDeleteBtn');
   const closeBtn=modal.querySelector('#lightboxCloseBtn');
 
+  replaceLabel.hidden=guest;
+  deleteBtn.hidden=guest;
   replaceLabelSpan.textContent=busyText||'🔄 Zamień zdjęcie';
-  replaceInput.disabled=lightboxState.busy;
-  deleteBtn.disabled=lightboxState.busy;
-  confirmDeleteBtn.disabled=lightboxState.busy;
+  replaceInput.disabled=lightboxState.busy||guest;
+  deleteBtn.disabled=lightboxState.busy||guest;
+  confirmDeleteBtn.disabled=lightboxState.busy||guest;
   confirmDeleteBtn.textContent=lightboxState.busy?'Usuwanie…':'Tak, usuń';
   cancelDeleteBtn.disabled=lightboxState.busy;
   closeBtn.disabled=lightboxState.busy;
@@ -601,7 +634,7 @@ function renderPhotoLightbox(busyText=''){
   const actionsBar=modal.querySelector('#lightboxActionsBar');
   const confirmBar=modal.querySelector('#lightboxConfirmBar');
   actionsBar.hidden=lightboxState.confirmDelete;
-  confirmBar.hidden=!lightboxState.confirmDelete;
+  confirmBar.hidden=!lightboxState.confirmDelete||guest;
 
   modal.hidden=false;
 }
@@ -656,6 +689,7 @@ async function uploadSingleGroupPhoto(placeId,file,caption=''){
 }
 async function deleteGroupPhoto(photo){
   if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
+  if(isGuestMode())throw new Error('Konto gościa działa w trybie tylko do odczytu.');
   if(!photo?.id||!photo?.storage_path)throw new Error('Brak danych zdjęcia do usunięcia.');
   const {error:rowError}=await cloudClient.from('trip_photos').delete().eq('id',photo.id).eq('trip_id',CLOUD_TRIP_ID);
   if(rowError)throw rowError;
@@ -667,6 +701,7 @@ async function deleteGroupPhoto(photo){
 }
 async function replaceGroupPhoto(oldPhoto,newFile){
   if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
+  if(isGuestMode())throw new Error('Konto gościa działa w trybie tylko do odczytu.');
   if(!oldPhoto?.id||!oldPhoto?.place_id)throw new Error('Nie znaleziono zdjęcia do zamiany.');
   const inserted=await uploadSingleGroupPhoto(oldPhoto.place_id,newFile,oldPhoto.caption||'');
   const {error:rowError}=await cloudClient.from('trip_photos').delete().eq('id',oldPhoto.id).eq('trip_id',CLOUD_TRIP_ID);
@@ -682,6 +717,7 @@ async function replaceGroupPhoto(oldPhoto,newFile){
 }
 async function uploadGroupPhotos(placeId,files,caption='',onProgress){
   if(!cloudClient||!cloudSession)throw new Error('Najpierw zalogujcie się do konta grupy w zakładce Praktycznie.');
+  if(isGuestMode())throw new Error('Konto gościa działa w trybie tylko do odczytu.');
   if(!visitablePlaceIds.has(placeId))throw new Error('Nieznana atrakcja.');
   let uploaded=0;
   let lastError=null;
@@ -722,7 +758,7 @@ function renderAllPlaceViews(){
 function readPendingSync(){try{return JSON.parse(localStorage.getItem(PENDING_SYNC_KEY)||'{}')||{};}catch{return {};}}
 function writePendingSync(value){localStorage.setItem(PENDING_SYNC_KEY,JSON.stringify(value));}
 async function syncVisitToCloud(placeId,visit){
-  if(!cloudClient||!cloudSession)return;
+  if(!cloudClient||!cloudSession||isGuestMode())return;
   let result;
   if(visit){
     result=await cloudClient.from('trip_visits').upsert({trip_id:CLOUD_TRIP_ID,place_id:placeId,visited:true,visit_date:visit.date,comment:visit.comment||'',updated_by:cloudSession.user.id,updated_at:new Date().toISOString()},{onConflict:'trip_id,place_id'});
@@ -733,7 +769,7 @@ async function syncVisitToCloud(placeId,visit){
   else{const pending=readPendingSync();delete pending[placeId];writePendingSync(pending);}
 }
 async function flushPendingVisitSync(){
-  if(!cloudClient||!cloudSession||!navigator.onLine)return;
+  if(!cloudClient||!cloudSession||!navigator.onLine||isGuestMode())return;
   const pending=readPendingSync();
   for(const [placeId,visit] of Object.entries(pending)){
     let result;
@@ -742,13 +778,33 @@ async function flushPendingVisitSync(){
     if(!result?.error){const now=readPendingSync();delete now[placeId];writePendingSync(now);}
   }
 }
+async function detectGuestAccount(session){
+  cloudGuestLabel='';
+  if(!session?.user)return false;
+  if(session.user.app_metadata?.role==='guest')return true;
+  const email=String(session.user.email||'').trim().toLowerCase();
+  const localGuests=(cloudConfig().guestEmails||[]).map(x=>String(x).trim().toLowerCase()).filter(Boolean);
+  if(email && localGuests.includes(email))return true;
+  if(email && cloudClient){
+    try{
+      const {data,error}=await cloudClient.from('trip_guest_emails').select('email,label').ilike('email',email).maybeSingle();
+      if(!error && data?.email){
+        cloudGuestLabel=data.label||'';
+        return true;
+      }
+    }catch{}
+  }
+  return false;
+}
 async function loadCloudVisitsAndMerge(){
   const local=readVisited();
   const {data:remote,error}=await cloudClient.from('trip_visits').select('place_id,visited,visit_date,comment').eq('trip_id',CLOUD_TRIP_ID);
   if(error)throw error;
-  const remoteIds=new Set((remote||[]).map(x=>x.place_id));
-  const migrate=Object.entries(local).filter(([id])=>visitablePlaceIds.has(id)&&!remoteIds.has(id)).map(([id,v])=>({trip_id:CLOUD_TRIP_ID,place_id:id,visited:true,visit_date:v.date||localDateIso(),comment:v.comment||'',updated_by:cloudSession.user.id,updated_at:new Date().toISOString()}));
-  if(migrate.length){const {error:migrateError}=await cloudClient.from('trip_visits').upsert(migrate,{onConflict:'trip_id,place_id'});if(migrateError)throw migrateError;}
+  if(!isGuestMode()){
+    const remoteIds=new Set((remote||[]).map(x=>x.place_id));
+    const migrate=Object.entries(local).filter(([id])=>visitablePlaceIds.has(id)&&!remoteIds.has(id)).map(([id,v])=>({trip_id:CLOUD_TRIP_ID,place_id:id,visited:true,visit_date:v.date||localDateIso(),comment:v.comment||'',updated_by:cloudSession.user.id,updated_at:new Date().toISOString()}));
+    if(migrate.length){const {error:migrateError}=await cloudClient.from('trip_visits').upsert(migrate,{onConflict:'trip_id,place_id'});if(migrateError)throw migrateError;}
+  }
   const {data:merged,error:mergedError}=await cloudClient.from('trip_visits').select('place_id,visited,visit_date,comment').eq('trip_id',CLOUD_TRIP_ID);
   if(mergedError)throw mergedError;
   const next={};
@@ -756,12 +812,16 @@ async function loadCloudVisitsAndMerge(){
   localStorage.setItem(VISITED_STORAGE_KEY,JSON.stringify(next));
 }
 async function handleCloudSession(session){
+  const wasGuest=cloudIsGuest;
   cloudSession=session;
   cloudPhotosByPlace={};
   if(cloudChannel){await cloudClient.removeChannel(cloudChannel);cloudChannel=null;}
   if(session){
     try{
-      await flushPendingVisitSync();
+      cloudIsGuest=await detectGuestAccount(session);
+      if(!cloudIsGuest){
+        await flushPendingVisitSync();
+      }
       await loadCloudVisitsAndMerge();
       await loadCloudPhotos();
       cloudChannel=cloudClient.channel('thailand-trip-live-sync')
@@ -779,10 +839,15 @@ async function handleCloudSession(session){
         })
         .subscribe();
       cloudReady=true;
-      showToast('Wspólny dziennik podróży jest zsynchronizowany.');
+      showToast(cloudIsGuest?'Połączono w trybie gościa (tylko podgląd).':'Wspólny dziennik podróży jest zsynchronizowany.');
     }catch(err){showToast('Błąd synchronizacji: '+err.message);}
   }else{
+    cloudIsGuest=false;
+    cloudGuestLabel='';
     cloudReady=false;
+    if(wasGuest){
+      localStorage.removeItem(VISITED_STORAGE_KEY);
+    }
   }
   renderCloudPanel();
   renderAllPlaceViews();
