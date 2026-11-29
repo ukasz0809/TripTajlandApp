@@ -23,7 +23,7 @@
 .hero h1{font-size:clamp(30px,5.2vw,58px);line-height:1.02;letter-spacing:-1.4px;margin:0}
 .hero h1 em{font-family:Georgia,serif;font-weight:400;color:#f3c574}
 .hero-sub{font-size:14px;margin:7px 0 0;color:#dce8f0}
-.hero-photo{position:relative;width:100%;height:clamp(460px,54vw,650px);min-height:0;overflow:hidden;background:#091b2b}
+.hero-photo{position:relative;width:100%;height:clamp(300px,50vw,620px);min-height:0;overflow:hidden;background:#091b2b}
 .hero-photo-backdrop{position:absolute;inset:-22px;background-image:url('assets/neon-night-main.webp');background-size:cover;background-position:center 48%;filter:blur(18px) brightness(.46);transform:scale(1.04);opacity:.88}
 .hero-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center center;opacity:1}
 .hero-shade{display:none}
@@ -42,7 +42,7 @@
  .hero .eyebrow{font-size:8px;letter-spacing:1.2px}
  .hero h1{font-size:clamp(28px,7vw,39px);letter-spacing:-.8px}
  .hero-sub{font-size:12px;margin-top:5px}
- .hero-photo{height:auto;aspect-ratio:4/3;min-height:0}
+ .hero-photo{height:auto;aspect-ratio:16/9;min-height:0}
  .hero-photo-backdrop{filter:blur(12px) brightness(.35)}
  .hero-image{object-fit:contain}
  .main-nav{margin:10px 12px 0;top:66px}
@@ -209,11 +209,11 @@ button.shared-photo:focus-visible{outline:3px solid #2876a7;outline-offset:2px}
 .visit-guest-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:#227b70}
 .visit-guest-pending{font-size:11px;font-weight:700;color:#7b8a94}
 .visit-guest-comment{margin:0;width:100%;padding:7px 9px;border-radius:8px;background:#fff;border:1px solid #dcebe5;color:#3b4e56;font-size:11px;line-height:1.45}
-/* v3.7 – animowane wideo główne w sekcji hero */
+/* v3.8 – dopasowanie sekcji hero do panoramicznego wideo 16:9 (1280x720) */
 .hero-video{pointer-events:none;background:transparent}
-.hero-sound-btn{position:absolute;right:14px;bottom:14px;z-index:3;border:1px solid rgba(255,255,255,.28);background:rgba(7,26,44,.72);color:#fff;backdrop-filter:blur(8px);border-radius:20px;padding:7px 12px;font-size:11px;font-weight:800;letter-spacing:.2px;cursor:pointer;transition:background .2s,border-color .2s}
+.hero-sound-btn{position:absolute;left:14px;bottom:14px;z-index:3;border:1px solid rgba(255,255,255,.28);background:rgba(7,26,44,.72);color:#fff;backdrop-filter:blur(8px);border-radius:20px;padding:7px 12px;font-size:11px;font-weight:800;letter-spacing:.2px;cursor:pointer;transition:background .2s,border-color .2s}
 .hero-sound-btn:hover{background:rgba(16,43,70,.9);border-color:rgba(243,197,116,.65)}
 .hero-sound-btn[aria-pressed="true"]{background:rgba(231,173,85,.92);color:#102b46;border-color:#f3c574}
 @media(max-width:760px){
- .hero-sound-btn{right:10px;bottom:10px;padding:6px 10px;font-size:10px}
+ .hero-sound-btn{left:10px;bottom:10px;padding:6px 10px;font-size:10px}
 }

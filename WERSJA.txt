@@ -1,2 +1,2 @@
-Tajlandia PWA v3.7
-Animowane wideo główne w sekcji hero (MP4 z zapasowym plakatem WebP), wspólny dziennik grupy, konta gościa (tylko podgląd) oraz pełnoekranowy podgląd zdjęć.
+Tajlandia PWA v3.8
+Nowe panoramiczne wideo główne 16:9 (1280x720) w sekcji hero, dopasowany plakat WebP z pierwszej klatki oraz proporcje 16:9 na telefonach.

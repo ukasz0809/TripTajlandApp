@@ -112,3 +112,11 @@ Sama statyczna strona PWA i localStorage nie mogą udostępniać zdjęć pomięd
 - Statyczne zdjęcie w górnej sekcji zostało zastąpione zapętlonym wideo `assets/neon-night-main.mp4` (`autoplay`, `loop`, `muted`, `playsinline`).
 - Dotychczasowy plik `assets/neon-night-main.webp` pozostał jako rozmyte tło oraz klatka startowa (`poster`), dzięki czemu podczas ładowania wideo nie pojawia się czarny ekran.
 - W prawym dolnym rogu wideo dodano przycisk **🔇 Dźwięk / 🔊 Wycisz**, a Service Worker (`sw.js`) obsługuje żądania zakresowe (`Range` / `206 Partial Content`) dla plików wideo.
+
+
+## v3.8 – nowe panoramiczne wideo główne (16:9)
+
+- Podmieniono plik `assets/neon-night-main.mp4` na nową animację w formacie panoramicznym **16:9 (1280×720, H.264 + AAC)**.
+- Wygenerowano nowy plakat i rozmyte tło `assets/neon-night-main.webp` bezpośrednio z pierwszej klatki nowego wideo, aby przejście przy starcie było całkowicie płynne.
+- Dostosowano proporcje sekcji `.hero-photo` do formatu **16:9** na telefonach oraz przeniesiono przycisk **🔇 Dźwięk / 🔊 Wycisz** w lewy dolny róg kadru.
+- Zaktualizowano pamięć podręczną Service Workera (`tajlandia-planner-v3-8`).
